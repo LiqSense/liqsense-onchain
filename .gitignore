@@ -1,0 +1,6 @@
+site/data/*.json
+__pycache__/
+*.pyc
+.env
+*.key
+.coingecko_key
