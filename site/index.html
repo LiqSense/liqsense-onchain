@@ -231,8 +231,9 @@ async function rpc(method, params){
   }
   throw last;
 }
+async function multi(keys, cfg){ const out = {context:null, value:[]}; for (let i = 0; i < keys.length; i += 10){ const r = await rpc("getMultipleAccounts",[keys.slice(i, i+10), cfg]); out.context = r.context; out.value.push(...r.value); } return out; }
 async function custodyRates(keys){
-  const res = await rpc("getMultipleAccounts",[keys,{encoding:"base64",dataSlice:{offset:262,length:16}}]);
+  const res = await multi(keys,{encoding:"base64",dataSlice:{offset:262,length:16}});
   const out = {};
   res.value.forEach((v,i)=>{ if(!v) return; const u = b64bytes(v.data[0]); const dv = new DataView(u.buffer); out[keys[i]] = dv.getBigUint64(0,true) + (dv.getBigUint64(8,true) << 64n); });
   return out;
@@ -399,7 +400,7 @@ $("verifyBtn").onclick = async () => {
     const shown = nearTable();
     const keys = shown.map(r => r.pubkey);
     if (!keys.length){ note.textContent = "Nothing to check."; return; }
-    const res = await rpc("getMultipleAccounts",[keys,{encoding:"base64",dataSlice:{offset:0,length:201},commitment:"confirmed"}]);
+    const res = await multi(keys,{encoding:"base64",dataSlice:{offset:0,length:201},commitment:"confirmed"});
     const live = res.value.map((v,i) => v ? decodePosition(keys[i], b64bytes(v.data[0])) : null);
     const rates = await custodyRates([...new Set(live.filter(Boolean).map(p => p.collCustody))]);
     let same = 0, changed = 0, closed = 0;
