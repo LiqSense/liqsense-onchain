@@ -25,9 +25,9 @@ Most liquidation maps guess. They take exchange open interest and spread it acro
 
 On every run, positions that were open last time and are gone now are checked on Solana (`indexer/accuracy.py`). The position account's latest transaction says whether a keeper liquidated it (Jupiter's `Liquidate` instruction is in its logs) or the trader closed it. For each real liquidation we compare our predicted level with the market price at that moment, from CoinGecko's 5-minute price history.
 
-First day (Dec 4): **39 liquidations caught ($5.52M), median miss 0.36%, 82% within 1%, 92% within 2%.** The two biggest: a $1.8M long predicted at $65.94 and liquidated at $65.92, and a $1.69M long predicted at $62.69 and liquidated with SOL at $62.52. The live numbers and every transaction are on the site.
+First day (Dec 4): **71 liquidations caught across SOL, ETH and BTC ($6.57M), median miss 0.38%, 82% within 1%, 96% within 2%.** The two biggest: a $1.8M long predicted at $65.94 and liquidated at $65.92, and a $1.69M long predicted at $62.69 and liquidated with SOL at $62.52. The live numbers and every transaction are on the site.
 
-![Predicted vs actual: every liquidation caught so far, with the market price at that moment on the x axis](docs/accuracy.png)
+![How far off each prediction was: our level vs the market price when the keeper liquidated it](docs/accuracy.png)
 
 ## How it works
 
