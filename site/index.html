@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LiqSense · On-chain liquidation map for Jupiter Perps</title>
+<meta name="description" content="Every open Jupiter Perps position, read straight from Solana. See where SOL, ETH and BTC longs and shorts get liquidated.">
+<meta property="og:title" content="LiqSense · On-chain liquidation map">
+<meta property="og:description" content="Every open Jupiter Perps position, read straight from Solana. See where liquidations cluster.">
+<style>
+:root{
+  --bg:#0a0d12;--panel:#11161e;--panel2:#161d27;--line:#232c39;--text:#e7edf5;--mute:#8a97a8;--dim:#5d6878;
+  --long:#ff5d73;--long-soft:rgba(255,93,115,.18);--short:#2fd6a3;--short-soft:rgba(47,214,163,.18);
+  --accent:#9d8cff;--accent2:#5ec8ff;--warn:#ffc35c;
+  --r:14px;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif}
+a{color:var(--accent2);text-decoration:none}a:hover{text-decoration:underline}
+.wrap{max-width:1180px;margin:0 auto;padding:0 18px}
+header{position:sticky;top:0;z-index:5;background:rgba(10,13,18,.86);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;gap:14px;height:60px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.2px}
+.logo svg{width:28px;height:28px}
+.logo small{display:block;font-weight:500;color:var(--mute);font-size:12px;margin-top:-2px}
+.tabs{display:flex;gap:6px;margin-left:auto;background:var(--panel);padding:4px;border-radius:12px;border:1px solid var(--line)}
+.tabs button{all:unset;cursor:pointer;padding:6px 14px;border-radius:9px;font-weight:600;color:var(--mute);font-size:14px}
+.tabs button.on{background:var(--panel2);color:var(--text);box-shadow:inset 0 0 0 1px var(--line)}
+.live{display:flex;align-items:center;gap:7px;color:var(--mute);font-size:12.5px;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--short);box-shadow:0 0 0 0 rgba(47,214,163,.6);animation:pulse 2s infinite}
+.dot.stale{background:var(--warn);animation:none}
+@keyframes pulse{70%{box-shadow:0 0 0 8px rgba(47,214,163,0)}100%{box-shadow:0 0 0 0 rgba(47,214,163,0)}}
+.hero{padding:26px 0 8px}
+.hero h1{font-size:clamp(22px,3.2vw,32px);margin:0 0 6px;letter-spacing:-.3px}
+.hero p{margin:0;color:var(--mute);max-width:760px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.kpi .l{color:var(--mute);font-size:12.5px;text-transform:uppercase;letter-spacing:.6px}
+.kpi .v{font-size:24px;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums}
+.kpi .s{color:var(--mute);font-size:13px;margin-top:2px}
+.up{color:var(--short)}.down{color:var(--long)}
+.split{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.split b{font-size:20px}
+.sec{margin:14px 0}
+.sec h2{font-size:17px;margin:0 0 4px;display:flex;align-items:center;gap:10px}
+.sec .sub{color:var(--mute);font-size:13.5px;margin:0 0 12px}
+.ctrl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-left:auto}
+.pill{all:unset;cursor:pointer;padding:5px 11px;border-radius:999px;border:1px solid var(--line);color:var(--mute);font-size:13px}
+.pill.on{color:var(--text);border-color:var(--accent);background:rgba(157,140,255,.12)}
+.chartbox{position:relative;width:100%;height:420px}
+svg.chart{width:100%;height:100%;display:block}
+.tip{position:absolute;pointer-events:none;background:#0d1219;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:12.5px;min-width:190px;opacity:0;transition:opacity .1s;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.tip .row{display:flex;justify-content:space-between;gap:16px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;color:var(--mute);font-size:12.5px;margin-top:8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.callouts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.callout{border-radius:12px;padding:12px 14px;border:1px solid var(--line);background:var(--panel2);font-size:14px}
+.callout b{font-variant-numeric:tabular-nums}
+.grid2{display:grid;grid-template-columns:1.15fr .85fr;gap:12px}
+.grid2>*,.kpis>*{min-width:0}
+table{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
+th{color:var(--mute);font-weight:500;text-align:right;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{text-align:right;padding:7px 8px;border-bottom:1px solid rgba(35,44,57,.6);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+.tag{display:inline-block;padding:1px 8px;border-radius:6px;font-size:12px;font-weight:600}
+.tag.L{background:var(--long-soft);color:var(--long)}.tag.S{background:var(--short-soft);color:var(--short)}
+.mono{font-family:var(--mono);font-size:12.5px}
+.scroll{overflow-x:auto}
+.bar-row{display:flex;align-items:center;gap:10px;margin:7px 0;font-size:13.5px}
+.bar-row .n{width:130px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar-row .t{flex:1;height:10px;background:var(--panel2);border-radius:6px;overflow:hidden}
+.bar-row .t span{display:block;height:100%;border-radius:6px;background:var(--dim)}
+.bar-row.jup .t span{background:linear-gradient(90deg,var(--accent),var(--accent2))}
+.bar-row .x{width:76px;text-align:right;font-variant-numeric:tabular-nums}
+input[type=text]{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:10px 12px;font:13.5px var(--mono)}
+input[type=text]:focus{outline:none;border-color:var(--accent)}
+.btn{all:unset;cursor:pointer;background:var(--accent);color:#0b0b14;font-weight:700;padding:9px 14px;border-radius:10px;font-size:14px;white-space:nowrap}
+.btn.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+.btn:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:8px;align-items:center}
+.note{color:var(--mute);font-size:12.5px}
+.ok{color:var(--short)}.bad{color:var(--long)}
+.spark{width:100%;height:120px}
+.how{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.how h3{margin:0 0 6px;font-size:15px}
+.how p{margin:0;color:var(--mute);font-size:13.5px}
+.empty{color:var(--mute);padding:18px 4px}
+footer{color:var(--dim);font-size:12.5px;padding:26px 0 40px;border-top:1px solid var(--line);margin-top:22px}
+footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
+.cg{color:var(--mute);font-weight:600}
+@media(max-width:900px){.kpis{grid-template-columns:1fr 1fr}.grid2,.how,.callouts{grid-template-columns:1fr}.chartbox{height:340px}.live span.t{display:none}}
+@media(max-width:520px){.bar{height:auto;padding:10px 0;flex-wrap:wrap}.tabs{margin-left:0}.kpi .v{font-size:20px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap bar">
+    <div class="logo">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="lg" x1="0" x2="1" y1="1" y2="0"><stop offset="0" stop-color="#9d8cff"/><stop offset="1" stop-color="#5ec8ff"/></linearGradient></defs><rect x="1" y="1" width="30" height="30" rx="9" fill="#151b25" stroke="#2a3443"/><rect x="7" y="16" width="3" height="9" rx="1.5" fill="#ff5d73"/><rect x="12" y="11" width="3" height="14" rx="1.5" fill="#ff5d73" opacity=".7"/><rect x="17" y="7" width="3" height="18" rx="1.5" fill="url(#lg)"/><rect x="22" y="13" width="3" height="12" rx="1.5" fill="#2fd6a3"/></svg>
+      <div>LiqSense<small>On-chain liquidation map</small></div>
+    </div>
+    <div class="tabs" id="tabs"></div>
+    <div class="live"><span class="dot" id="dot"></span><span class="t" id="updated">loading…</span></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <h1>Where Jupiter Perps traders get liquidated, read straight from Solana</h1>
+    <p>Every open position on Jupiter Perps is a Solana account. We read all of them, compute each one's liquidation price with Jupiter's own formula (borrow fees included), and show where forced selling and buying is stacked. No exchange estimates, no guesswork about leverage.</p>
+  </section>
+
+  <section class="kpis" id="kpis"></section>
+
+  <section class="card sec">
+    <h2 id="mapTitle">Liquidation map<div class="ctrl" id="rangeCtl"></div></h2>
+    <p class="sub">Each bar is the position size that gets liquidated if price trades there. Longs (red) sit below price, shorts (green) above. Lines show the running total from current price outward.</p>
+    <div class="chartbox" id="chartbox"><svg class="chart" id="chart"></svg><div class="tip" id="tip"></div></div>
+    <div class="legend"><span><i style="background:var(--long)"></i>Long liquidations</span><span><i style="background:var(--short)"></i>Short liquidations</span><span><i style="background:var(--accent)"></i>Current price</span><span>Dashed lines: cumulative</span></div>
+    <div class="callouts" id="callouts"></div>
+  </section>
+
+  <section class="grid2">
+    <div class="card sec">
+      <h2>Closest to liquidation<div class="ctrl"><button class="pill on" data-f="all">All</button><button class="pill" data-f="L">Longs</button><button class="pill" data-f="S">Shorts</button></div></h2>
+      <p class="sub">Biggest positions within 10% of their liquidation price. Every row links to the account on Solana so anyone can check it.</p>
+      <div class="scroll"><table id="nearTbl"></table></div>
+      <div class="row" style="margin-top:10px;justify-content:space-between;flex-wrap:wrap">
+        <span class="note" id="verifyNote">Indexed snapshot. Re-read these accounts directly from Solana in your browser:</span>
+        <button class="btn ghost" id="verifyBtn">Check live on Solana</button>
+      </div>
+    </div>
+    <div class="card sec">
+      <h2>On-chain vs exchanges</h2>
+      <p class="sub">Open interest on Jupiter Perps (read from Solana) next to the biggest perp exchanges (Data by CoinGecko API).</p>
+      <div id="oiBars"></div>
+      <p class="note" id="oiNote"></p>
+    </div>
+  </section>
+
+  <section class="grid2">
+    <div class="card sec">
+      <h2>Check your own positions</h2>
+      <p class="sub">Paste a Solana wallet. We look up its Jupiter Perps positions live on-chain and show how far each one is from liquidation.</p>
+      <div class="row"><input type="text" id="wallet" placeholder="Wallet address (e.g. 7xKX…)" autocomplete="off" spellcheck="false"><button class="btn" id="walletBtn">Look up</button></div>
+      <div id="walletOut" class="scroll" style="margin-top:10px"></div>
+    </div>
+    <div class="card sec">
+      <h2>Last 7 days</h2>
+      <p class="sub" id="histSub">Size that gets liquidated within 5% of price, tracked every 15 minutes.</p>
+      <svg class="spark" id="spark"></svg>
+      <div class="legend"><span><i style="background:var(--long)"></i>Longs within 5%</span><span><i style="background:var(--short)"></i>Shorts within 5%</span><span><i style="background:var(--accent)"></i>Price</span></div>
+    </div>
+  </section>
+
+  <section class="card sec">
+    <h2>How it works</h2>
+    <div class="how" style="margin-top:10px">
+      <div><h3>1 · Read every position</h3><p>An indexer scans program <span class="mono">PERPHjGB…qJu</span> for every Position account on the SOL, ETH and BTC markets, keeps the open ones, and decodes size, entry, collateral and the borrow-fee snapshot from the raw bytes.</p></div>
+      <div><h3>2 · Compute the liquidation price</h3><p>Jupiter's formula: entry ∓ (collateral − close fee − accrued borrow fee − size/500) × entry / size. Borrow fees come from each position's collateral custody, so the estimate tightens as positions age.</p></div>
+      <div><h3>3 · Map and verify</h3><p>Positions are bucketed by liquidation price. Anyone can re-read accounts live from the browser. Daily maps and commentary go out on <a href="https://x.com/LiqSense" target="_blank" rel="noopener">@LiqSense</a>.</p></div>
+    </div>
+    <p class="note" style="margin-top:12px">Estimates exclude price impact on close and the small gap between Jupiter's oracle and the price shown here. Traders can add collateral or close at any time, so a level can move. This is market data, not financial advice.</p>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span><span class="cg">Data by CoinGecko API</span> (prices, exchange open interest) · Positions read from Solana</span>
+    <span>Built by <a href="https://x.com/LiqSense" target="_blank" rel="noopener">@LiqSense</a> · <a href="https://github.com/" id="repoLink" target="_blank" rel="noopener">Open source</a></span>
+  </div>
+</footer>
+
+<script>
+(() => {
+const DATA = "data/";
+const COINS = ["SOL", "ETH", "BTC"];
+const PROGRAM = "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu";
+const CUSTODY = {SOL:"7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",ETH:"AQCGyheWPLeo6Qp9WpYS9m3Qj479t7R636N9ey1rEjEn",BTC:"5Pv3gM9JrFFH883SWAhvJC9RPYmo8UNxuFtv5bMMALkm"};
+const CG_ID = {SOL:"solana",ETH:"ethereum",BTC:"bitcoin"};
+const DISC_B58 = "VZMoMoKgZQb"; // base58 of sha256("account:Position")[:8]
+const RPCS = ["https://api.mainnet-beta.solana.com","https://solana-rpc.publicnode.com"];
+const CLOSE_FEE = 0.0006, MAX_LEV = 500, RATE_POWER = 1e9, USD = 1e6;
+
+let coin = "SOL", range = 0.10, filt = "all";
+let latest = null, hist = null, pos = {}, livePrice = {};
+const $ = id => document.getElementById(id);
+const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+
+// ---------- format ----------
+const usd = (v, d) => {
+  if (v == null || isNaN(v)) return "–";
+  const a = Math.abs(v);
+  if (a >= 1e9) return "$" + (v/1e9).toFixed(2) + "B";
+  if (a >= 1e6) return "$" + (v/1e6).toFixed(a >= 1e7 ? 1 : 2) + "M";
+  if (a >= 1e3) return "$" + (v/1e3).toFixed(a >= 1e4 ? 0 : 1) + "K";
+  return "$" + v.toFixed(d ?? 0);
+};
+const px = v => v == null ? "–" : "$" + (v >= 1000 ? v.toLocaleString("en-US",{maximumFractionDigits:0}) : v >= 10 ? v.toFixed(2) : v.toFixed(3));
+const pct = v => (v >= 0 ? "+" : "") + v.toFixed(Math.abs(v) < 10 ? 2 : 1) + "%";
+const short = s => s ? s.slice(0,4) + "…" + s.slice(-4) : "";
+const ago = t => { const s = Math.max(0, Date.now()/1000 - t); return s < 90 ? "just now" : s < 3600 ? Math.round(s/60) + " min ago" : Math.round(s/3600) + " h ago"; };
+
+// ---------- base58 + decoding (browser side, for live checks) ----------
+const B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+function b58(bytes){ let n = 0n; for (const b of bytes) n = n*256n + BigInt(b); let s = ""; while (n > 0n){ s = B58[Number(n % 58n)] + s; n /= 58n; } for (const b of bytes){ if (b) break; s = "1" + s; } return s; }
+function b64bytes(s){ const bin = atob(s); const u = new Uint8Array(bin.length); for (let i=0;i<bin.length;i++) u[i] = bin.charCodeAt(i); return u; }
+function decodePosition(pubkey, u){
+  if (u.length < 201) return null;
+  const dv = new DataView(u.buffer, u.byteOffset, u.byteLength);
+  const side = u[152], size = Number(dv.getBigUint64(161,true));
+  if (!size || (side !== 1 && side !== 2)) return null;
+  const snap = dv.getBigUint64(185,true) + (dv.getBigUint64(193,true) << 64n);
+  return {pubkey, owner: b58(u.slice(8,40)), custody: b58(u.slice(72,104)), collCustody: b58(u.slice(104,136)),
+    side: side === 1 ? "L" : "S", entry: Number(dv.getBigUint64(153,true))/USD, size: size/USD,
+    coll: Number(dv.getBigUint64(169,true))/USD, snap};
+}
+function liqPrice(p, fee){
+  const buf = (p.coll - p.size*CLOSE_FEE - fee - p.size/MAX_LEV) / p.size;
+  return p.side === "L" ? p.entry*(1-buf) : p.entry*(1+buf);
+}
+async function rpc(method, params){
+  const custom = store.get("liqsense_rpc");
+  const urls = custom ? [custom, ...RPCS] : RPCS;
+  let last;
+  for (const url of urls){
+    try{
+      const r = await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method,params})});
+      const d = await r.json(); if (d.error) throw new Error(d.error.message || "rpc error"); return d.result;
+    }catch(e){ last = e; }
+  }
+  throw last;
+}
+async function custodyRates(keys){
+  const res = await rpc("getMultipleAccounts",[keys,{encoding:"base64",dataSlice:{offset:262,length:16}}]);
+  const out = {};
+  res.value.forEach((v,i)=>{ if(!v) return; const u = b64bytes(v.data[0]); const dv = new DataView(u.buffer); out[keys[i]] = dv.getBigUint64(0,true) + (dv.getBigUint64(8,true) << 64n); });
+  return out;
+}
+function fee(p, rates){ const r = rates[p.collCustody]; if (r == null || r < p.snap) return 0; return Number(r - p.snap) * p.size / RATE_POWER; }
+
+// ---------- data ----------
+async function getJSON(name){ const r = await fetch(DATA + name + "?t=" + Math.floor(Date.now()/60000)); if (!r.ok) throw new Error(name + " " + r.status); return r.json(); }
+async function loadCoin(c){
+  if (!pos[c]){
+    const d = await getJSON("positions_" + c + ".json");
+    d.rows = d.positions.map(r => ({pubkey:r[0],owner:r[1],side:r[2],entry:r[3],size:r[4],coll:r[5],liq:r[6],fee:r[7],opened:r[8]}));
+    pos[c] = d;
+  }
+  return pos[c];
+}
+async function livePx(){
+  try{
+    const r = await fetch("https://api.coingecko.com/api/v3/simple/price?ids=solana,ethereum,bitcoin&vs_currencies=usd&include_24hr_change=true");
+    const d = await r.json();
+    for (const c of COINS) if (d[CG_ID[c]]) livePrice[c] = {price:d[CG_ID[c]].usd, change24h:d[CG_ID[c]].usd_24h_change, t:Date.now()/1000};
+  }catch(e){}
+}
+const curPrice = c => (livePrice[c] && livePrice[c].price) || latest.coins[c].price;
+const curChange = c => (livePrice[c] && livePrice[c].change24h != null) ? livePrice[c].change24h : latest.coins[c].change24h;
+
+// ---------- render ----------
+function tabs(){
+  $("tabs").innerHTML = COINS.filter(c => latest.coins[c]).map(c => `<button class="${c===coin?"on":""}" data-c="${c}">${c}</button>`).join("");
+  $("tabs").querySelectorAll("button").forEach(b => b.onclick = () => { coin = b.dataset.c; store.set("liqsense_coin", coin); render(); });
+  $("rangeCtl").innerHTML = [0.05,0.10,0.20].map(r => `<button class="pill ${r===range?"on":""}" data-r="${r}">±${r*100}%</button>`).join("");
+  $("rangeCtl").querySelectorAll("button").forEach(b => b.onclick = () => { range = +b.dataset.r; tabs(); drawMap(); });
+}
+
+function kpis(){
+  const L = latest.coins[coin], s = L.summary, p = curPrice(coin), ch = curChange(coin);
+  const lr = s.long_usd / Math.max(1, s.long_usd + s.short_usd) * 100;
+  $("kpis").innerHTML = `
+    <div class="card kpi"><div class="l">${coin} price</div><div class="v">${px(p)}</div><div class="s ${ch>=0?"up":"down"}">${ch!=null?pct(ch)+" 24h":""} <span class="note">· Data by CoinGecko API</span></div></div>
+    <div class="card kpi"><div class="l">Open interest on Jupiter</div><div class="v">${usd(s.long_usd + s.short_usd)}</div><div class="s"><span class="down">${usd(s.long_usd)} long</span> · <span class="up">${usd(s.short_usd)} short</span> · ${lr.toFixed(0)}% long</div></div>
+    <div class="card kpi"><div class="l">Liquidated by a 5% move</div><div class="split"><b class="down">${usd(s.longs_liq_within_5pct)}</b><span class="note">longs if ↓</span></div><div class="split"><b class="up">${usd(s.shorts_liq_within_5pct)}</b><span class="note">shorts if ↑</span></div></div>
+    <div class="card kpi"><div class="l">Open positions</div><div class="v">${s.open.toLocaleString()}</div><div class="s">read at Solana slot ${(L.slot||0).toLocaleString()}</div></div>`;
+}
+
+function buckets(rows, price, width, n){
+  const lo = price*(1-width), hi = price*(1+width), step = (hi-lo)/n;
+  const b = Array.from({length:n},(_,i)=>({px:lo+step*(i+.5),lo:lo+step*i,hi:lo+step*(i+1),L:0,S:0,nL:0,nS:0}));
+  for (const r of rows){ if (r.liq == null || r.liq < lo || r.liq >= hi) continue; const k = Math.min(n-1, Math.floor((r.liq-lo)/step)); b[k][r.side] += r.size; b[k]["n"+r.side]++; }
+  return {b, lo, hi, step};
+}
+
+function drawMap(){
+  const d = pos[coin]; if (!d) return;
+  const price = curPrice(coin), svg = $("chart"), box = $("chartbox");
+  const W = box.clientWidth, H = box.clientHeight, m = W < 600 ? {l:48,r:46,t:22,b:30} : {l:58,r:58,t:22,b:34};
+  const n = W < 600 ? 48 : 80;
+  const {b, lo, hi} = buckets(d.rows, price, range, n);
+  // cumulative from price outward
+  let cl = 0; for (let i = b.length-1; i >= 0; i--){ if (b[i].hi <= price){ cl += b[i].L; } b[i].cumL = b[i].hi <= price ? cl : null; }
+  let cs = 0; for (const x of b){ if (x.lo >= price){ cs += x.S; } x.cumS = x.lo >= price ? cs : null; }
+  // straddling bucket
+  for (const x of b){ if (x.lo < price && x.hi > price){ x.cumL = x.L; x.cumS = x.S; } }
+  const maxBar = Math.max(1, ...b.map(x => Math.max(x.L, x.S)));
+  const maxCum = Math.max(1, cl + 0, cs, ...b.map(x => Math.max(x.cumL||0, x.cumS||0)));
+  const X = v => m.l + (v-lo)/(hi-lo)*(W-m.l-m.r), Y = v => H-m.b - v/maxBar*(H-m.t-m.b), YC = v => H-m.b - v/maxCum*(H-m.t-m.b);
+  const bw = Math.max(1, (W-m.l-m.r)/n - 1.5);
+  let g = "";
+  // grid + axes
+  for (let i=0;i<=4;i++){ const v = maxBar*i/4, y = Y(v); g += `<line x1="${m.l}" x2="${W-m.r}" y1="${y}" y2="${y}" stroke="#1c2431"/><text x="${m.l-8}" y="${y+4}" fill="#5d6878" font-size="11" text-anchor="end">${usd(v)}</text><text x="${W-m.r+8}" y="${YC(maxCum*i/4)+4}" fill="#5d6878" font-size="11">${usd(maxCum*i/4)}</text>`; }
+  const ticks = W < 600 ? 3 : 6; for (let i=0;i<=ticks;i++){ const v = lo+(hi-lo)*i/ticks; g += `<text x="${X(v)}" y="${H-10}" fill="#8a97a8" font-size="11.5" text-anchor="middle">${px(v)}</text>`; }
+  // bars
+  for (const x of b){
+    const x0 = X(x.lo)+.75;
+    if (x.L) g += `<rect x="${x0}" y="${Y(x.L)}" width="${bw}" height="${H-m.b-Y(x.L)}" rx="2" fill="var(--long)" opacity="${x.hi<=price?.92:.45}"/>`;
+    if (x.S) g += `<rect x="${x0}" y="${Y(x.S)}" width="${bw}" height="${H-m.b-Y(x.S)}" rx="2" fill="var(--short)" opacity="${x.lo>=price?.92:.45}"/>`;
+  }
+  // cumulative lines
+  const pl = b.filter(x => x.cumL != null).map(x => `${X(x.px)},${YC(x.cumL)}`).join(" ");
+  const ps = b.filter(x => x.cumS != null).map(x => `${X(x.px)},${YC(x.cumS)}`).join(" ");
+  g += `<polyline points="${pl}" fill="none" stroke="var(--long)" stroke-width="1.8" stroke-dasharray="5 4" opacity=".8"/>`;
+  g += `<polyline points="${ps}" fill="none" stroke="var(--short)" stroke-width="1.8" stroke-dasharray="5 4" opacity=".8"/>`;
+  // price line
+  const xp = X(price);
+  g += `<line x1="${xp}" x2="${xp}" y1="${m.t}" y2="${H-m.b}" stroke="var(--accent)" stroke-width="2"/><rect x="${xp-38}" y="${m.t-2}" width="76" height="20" rx="6" fill="var(--accent)"/><text x="${xp}" y="${m.t+12}" text-anchor="middle" font-size="12" font-weight="700" fill="#0b0b14">${px(price)}</text>`;
+  g += `<rect id="hover" x="0" y="${m.t}" width="0" height="${H-m.t-m.b}" fill="rgba(255,255,255,.05)"/>`;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.innerHTML = g;
+  // hover
+  const tip = $("tip");
+  svg.onmousemove = e => {
+    const r = svg.getBoundingClientRect(), mx = e.clientX - r.left;
+    const i = Math.floor((mx - m.l) / ((W-m.l-m.r)/n)); if (i < 0 || i >= n){ tip.style.opacity = 0; return; }
+    const x = b[i]; const h = svg.querySelector("#hover"); h.setAttribute("x", X(x.lo)); h.setAttribute("width", (W-m.l-m.r)/n);
+    const dist = (x.px/price-1)*100;
+    tip.innerHTML = `<div style="font-weight:700;margin-bottom:4px">${px(x.lo)} – ${px(x.hi)} <span class="note">(${pct(dist)})</span></div>
+      <div class="row" style="justify-content:space-between"><span class="down">Longs liquidated</span><b>${usd(x.L)}</b></div>
+      <div class="row" style="justify-content:space-between"><span class="up">Shorts liquidated</span><b>${usd(x.S)}</b></div>
+      ${x.cumL!=null&&x.hi<=price?`<div class="row note" style="justify-content:space-between"><span>Total longs to here</span><span>${usd(x.cumL)}</span></div>`:""}
+      ${x.cumS!=null&&x.lo>=price?`<div class="row note" style="justify-content:space-between"><span>Total shorts to here</span><span>${usd(x.cumS)}</span></div>`:""}
+      <div class="note">${x.nL + x.nS} positions</div>`;
+    tip.style.opacity = 1; const tx = Math.min(mx + 14, W - 210); tip.style.left = tx + "px"; tip.style.top = "36px";
+  };
+  svg.onmouseleave = () => { tip.style.opacity = 0; const h = svg.querySelector("#hover"); if (h) h.setAttribute("width", 0); };
+  // callouts: biggest cluster each side
+  const below = b.filter(x => x.hi <= price).sort((a,c) => c.L - a.L)[0], above = b.filter(x => x.lo >= price).sort((a,c) => c.S - a.S)[0];
+  $("callouts").innerHTML = `
+    <div class="callout">${below && below.L ? `Biggest long cluster: <b class="down">${usd(below.L)}</b> around <b>${px(below.px)}</b> (${pct((below.px/price-1)*100)}). <span class="note">${below.nL} positions. ${usd(cl)} of longs get liquidated if ${coin} drops ${range*100}%.</span>` : `<span class="note">No long liquidations within ${range*100}% below price.</span>`}</div>
+    <div class="callout">${above && above.S ? `Biggest short cluster: <b class="up">${usd(above.S)}</b> around <b>${px(above.px)}</b> (${pct((above.px/price-1)*100)}). <span class="note">${above.nS} positions. ${usd(cs)} of shorts get liquidated if ${coin} rises ${range*100}%.</span>` : `<span class="note">No short liquidations within ${range*100}% above price.</span>`}</div>`;
+  $("mapTitle").firstChild.textContent = coin + " liquidation map ";
+}
+
+function nearTable(rowsIn, liveTag){
+  const price = curPrice(coin);
+  let rows = (rowsIn || pos[coin].rows).filter(r => r.liq != null).map(r => ({...r, dist: (r.liq/price-1)*100}))
+    .filter(r => (r.side === "L" ? r.dist < 0 && r.dist > -10 : r.dist > 0 && r.dist < 10));
+  if (filt !== "all") rows = rows.filter(r => r.side === filt);
+  rows.sort((a,c) => c.size - a.size); rows = rows.slice(0, 12);
+  if (!rows.length){ $("nearTbl").innerHTML = `<tr><td class="empty">No positions within 10% of liquidation.</td></tr>`; return []; }
+  $("nearTbl").innerHTML = `<tr><th>Side</th><th>Size</th><th>Leverage</th><th>Entry</th><th>Est. liq</th><th>Distance</th><th>Wallet</th></tr>` +
+    rows.map(r => `<tr><td><span class="tag ${r.side}">${r.side==="L"?"LONG":"SHORT"}</span></td><td>${usd(r.size)}</td><td>${r.coll>0?Math.min(r.size/r.coll,999).toFixed(1)+"x":"–"}</td><td>${px(r.entry)}</td><td>${px(r.liq)}${liveTag&&r.live?' <span class="ok" title="re-read live from Solana">●</span>':""}</td><td class="${r.side==="L"?"down":"up"}">${pct(r.dist)}</td><td><a class="mono" href="https://solscan.io/account/${r.pubkey}" target="_blank" rel="noopener" title="Position account ${r.pubkey}">${short(r.owner)}</a></td></tr>`).join("");
+  return rows;
+}
+
+function oiBars(){
+  const L = latest.coins[coin], ex = L.exchanges, s = L.summary, jup = s.long_usd + s.short_usd;
+  if (!ex || !ex.top || !ex.top.length){ $("oiBars").innerHTML = `<div class="empty">Exchange data unavailable right now.</div>`; $("oiNote").textContent = ""; return; }
+  const rows = [["Jupiter Perps (on-chain)", jup, true], ...ex.top.filter(t => !/jupiter/i.test(t[0])).slice(0,6).map(t => [t[0], t[1], false])];
+  const max = Math.max(...rows.map(r => r[1]));
+  $("oiBars").innerHTML = rows.map(r => `<div class="bar-row ${r[2]?"jup":""}"><span class="n" title="${r[0]}">${r[0]}</span><span class="t"><span style="width:${Math.max(1.5, r[1]/max*100)}%"></span></span><span class="x">${usd(r[1])}</span></div>`).join("");
+  const share = jup / (ex.total_usd + jup) * 100;
+  $("oiNote").innerHTML = `Jupiter holds about <b>${share.toFixed(2)}%</b> of ${coin} perp open interest across ${ex.exchanges} venues tracked by CoinGecko. Exchange books are estimated from open interest; Jupiter's is exact.` +
+    (ex.coingecko_jupiter_oi ? ` Cross-check: CoinGecko lists Jupiter ${coin} OI at ${usd(ex.coingecko_jupiter_oi)}, we read ${usd(jup)}.` : "");
+}
+
+function spark(){
+  const svg = $("spark"); if (!hist || !hist.rows || hist.rows.length < 2){ svg.innerHTML = `<text x="8" y="60" fill="#5d6878" font-size="13">History fills in as the indexer runs (every 15 min).</text>`; return; }
+  const rows = hist.rows.filter(r => r[coin]); const W = svg.clientWidth || 500, H = 120, m = 6;
+  if (rows.length < 2){ svg.innerHTML = ""; return; }
+  const t0 = rows[0].t, t1 = rows[rows.length-1].t;
+  const X = t => m + (t-t0)/Math.max(1,t1-t0)*(W-2*m);
+  const maxL = Math.max(1, ...rows.map(r => Math.max(r[coin][3], r[coin][4])));
+  const pmin = Math.min(...rows.map(r => r[coin][0])), pmax = Math.max(...rows.map(r => r[coin][0]));
+  const line = (k, sc, col, w, dash) => `<polyline fill="none" stroke="${col}" stroke-width="${w}" ${dash?'stroke-dasharray="4 4"':""} points="${rows.map(r => `${X(r.t)},${H-m-sc(r[coin][k])*(H-2*m)}`).join(" ")}"/>`;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.innerHTML = line(3, v => v/maxL, "var(--long)", 2) + line(4, v => v/maxL, "var(--short)", 2) + line(0, v => (v-pmin)/Math.max(1e-9,pmax-pmin), "var(--accent)", 1.4, true);
+  $("histSub").textContent = `Size that gets liquidated within 5% of price, every 15 minutes since ${new Date(t0*1000).toLocaleDateString()}.`;
+}
+
+function header(){
+  if (!latest) return;
+  const t = latest.updated, stale = Date.now()/1000 - t > 45*60;
+  $("dot").classList.toggle("stale", stale);
+  $("updated").textContent = (stale ? "Last update " : "Updated ") + ago(t);
+}
+
+async function render(){
+  tabs(); header(); kpis(); oiBars(); spark();
+  try{ await loadCoin(coin); drawMap(); nearTable(); }catch(e){ $("callouts").innerHTML = `<div class="callout bad">Could not load positions: ${e.message}</div>`; }
+}
+
+// ---------- live checks ----------
+$("verifyBtn").onclick = async () => {
+  const btn = $("verifyBtn"), note = $("verifyNote"); btn.disabled = true; note.textContent = "Reading accounts from Solana…";
+  try{
+    const shown = nearTable();
+    const keys = shown.map(r => r.pubkey);
+    if (!keys.length){ note.textContent = "Nothing to check."; return; }
+    const res = await rpc("getMultipleAccounts",[keys,{encoding:"base64",dataSlice:{offset:0,length:201},commitment:"confirmed"}]);
+    const live = res.value.map((v,i) => v ? decodePosition(keys[i], b64bytes(v.data[0])) : null);
+    const rates = await custodyRates([...new Set(live.filter(Boolean).map(p => p.collCustody))]);
+    let same = 0, changed = 0, closed = 0;
+    const rows = shown.map((r,i) => { const p = live[i]; if (!p){ closed++; return null; }
+      const l = liqPrice(p, fee(p, rates)); if (Math.abs(l/r.liq-1) < 0.002) same++; else changed++;
+      return {...r, entry:p.entry, size:p.size, coll:p.coll, liq:l, live:true}; }).filter(Boolean);
+    nearTable(rows, true);
+    note.innerHTML = `<span class="ok">Checked live at slot ${res.context.slot.toLocaleString()}.</span> ${same} match the index, ${changed} moved since the last snapshot${closed?`, ${closed} closed`:""}.`;
+  }catch(e){ note.innerHTML = `<span class="bad">Public RPC busy (${e.message}). Try again in a minute.</span>`; }
+  finally{ btn.disabled = false; }
+};
+
+$("walletBtn").onclick = async () => {
+  const w = $("wallet").value.trim(), out = $("walletOut");
+  if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(w)){ out.innerHTML = `<p class="bad note">That doesn't look like a Solana address.</p>`; return; }
+  out.innerHTML = `<p class="note">Reading positions for ${short(w)} from Solana…</p>`;
+  try{
+    const res = await rpc("getProgramAccounts",[PROGRAM,{encoding:"base64",dataSlice:{offset:0,length:201},filters:[{dataSize:216},{memcmp:{offset:0,bytes:DISC_B58}},{memcmp:{offset:8,bytes:w}}]}]);
+    const ps = res.map(a => decodePosition(a.pubkey, b64bytes(a.account.data[0]))).filter(Boolean);
+    if (!ps.length){ out.innerHTML = `<p class="note">No open Jupiter Perps positions for this wallet.</p>`; return; }
+    const rates = await custodyRates([...new Set(ps.map(p => p.collCustody))]);
+    const name = Object.fromEntries(Object.entries(CUSTODY).map(([k,v]) => [v,k]));
+    out.innerHTML = `<table><tr><th>Market</th><th>Side</th><th>Size</th><th>Entry</th><th>Est. liq</th><th>Distance</th></tr>` + ps.map(p => {
+      const c = name[p.custody] || "?", l = liqPrice(p, fee(p, rates)), cp = c in CUSTODY ? curPrice(c) : null, d = cp ? (l/cp-1)*100 : null;
+      return `<tr><td>${c}</td><td><span class="tag ${p.side}">${p.side==="L"?"LONG":"SHORT"}</span></td><td>${usd(p.size)}</td><td>${px(p.entry)}</td><td>${px(l)}</td><td class="${d!=null&&Math.abs(d)<5?"bad":""}">${d!=null?pct(d):"–"}</td></tr>`; }).join("") + `</table><p class="note">Read live from Solana. Distance uses price data by CoinGecko API.</p>`;
+  }catch(e){ out.innerHTML = `<p class="bad note">Public RPC busy (${e.message}). Try again in a minute.</p>`; }
+};
+
+document.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { filt = b.dataset.f; document.querySelectorAll("[data-f]").forEach(x => x.classList.toggle("on", x === b)); nearTable(); });
+let rz; window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { drawMap(); spark(); }, 150); });
+
+async function boot(){
+  coin = store.get("liqsense_coin") || "SOL";
+  try{
+    [latest, hist] = await Promise.all([getJSON("latest.json"), getJSON("history.json").catch(() => null)]);
+    if (!latest.coins[coin]) coin = Object.keys(latest.coins)[0];
+    await livePx(); await render();
+  }catch(e){ $("updated").textContent = "data unavailable"; $("kpis").innerHTML = `<div class="card">Could not load data: ${e.message}</div>`; }
+}
+async function refresh(){
+  try{ const l = await getJSON("latest.json"); if (l.updated !== latest.updated){ latest = l; pos = {}; hist = await getJSON("history.json").catch(() => hist); } await livePx(); render(); }catch(e){}
+}
+const gh = location.hostname.match(/^([^.]+)\.github\.io$/); if (gh){ const repo = location.pathname.split("/").filter(Boolean)[0]; if (repo) $("repoLink").href = `https://github.com/${gh[1]}/${repo}`; }
+boot(); setInterval(refresh, 60000); setInterval(header, 30000);
+})();
+</script>
+</body>
+</html>
