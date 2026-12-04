@@ -7,6 +7,8 @@ Most liquidation maps guess. They take exchange open interest and spread it acro
 - **Live site:** https://liqsense.github.io/liqsense-onchain/ (price live every 30 seconds, every position re-read from Solana about every 5 minutes)
 - **Daily maps and commentary:** [@LiqSense](https://x.com/LiqSense) on X.
 
+![The SOL liquidation map](docs/map.png)
+
 ## What you get
 
 | | |
@@ -17,6 +19,15 @@ Most liquidation maps guess. They take exchange open interest and spread it acro
 | **Check your own positions** | Paste a wallet and see how far each of its Jupiter positions is from liquidation, read live. |
 | **On-chain vs exchanges** | Jupiter's exact open interest next to perp exchange open interest (Data by CoinGecko API). |
 | **7-day history** | How much size sits within 5% of liquidation, every 5 minutes. |
+| **Does it work?** | The site grades itself: every liquidation a keeper actually executes on Solana is compared with the level we predicted. |
+
+## Proof it works: predicted vs actual liquidations
+
+On every run, positions that were open last time and are gone now are checked on Solana (`indexer/accuracy.py`). The position account's latest transaction says whether a keeper liquidated it (Jupiter's `Liquidate` instruction is in its logs) or the trader closed it. For each real liquidation we compare our predicted level with the market price at that moment, from CoinGecko's 5-minute price history.
+
+First day (Dec 4): **39 liquidations caught ($5.52M), median miss 0.36%, 82% within 1%, 92% within 2%.** The two biggest: a $1.8M long predicted at $65.94 and liquidated at $65.92, and a $1.69M long predicted at $62.69 and liquidated with SOL at $62.52. The live numbers and every transaction are on the site.
+
+![Predicted vs actual: every liquidation caught so far, with the market price at that moment on the x axis](docs/accuracy.png)
 
 ## How it works
 
@@ -29,9 +40,29 @@ Sanity check, logged on every run: how many longs have an estimated level above 
 
 **Limits.** Levels are estimates: they exclude price impact on close and the small gap between Jupiter's oracle and the CoinGecko price shown. Traders can add collateral or close at any time. Market data, not financial advice.
 
+## How CoinGecko API is used
+
+CoinGecko data is half of what the site says. Positions come from Solana; everything that puts them in market context comes from CoinGecko:
+
+- **`/simple/price`**: the price every liquidation level is measured against, and the 24h change. The site refreshes it every 30 seconds.
+- **`/derivatives`**: perp open interest on every major exchange, shown next to Jupiter's exact on-chain open interest ("On-chain vs exchanges").
+- **`/coins/{id}/market_chart/range`**: 5-minute price history, used by the accuracy tracker to find the market price at the exact moment each position was liquidated.
+
+"Data by CoinGecko API" is shown under the price, on the exchanges chart, in the accuracy card and in the footer. The key lives only in GitHub secrets (see `.env.example`).
+
+## How Solana is used
+
+The product only exists because Solana positions are public accounts:
+
+- Every Jupiter Perps `Position` account is read straight from mainnet (program `PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu`) and decoded from raw bytes, plus the custody accounts for live borrow rates.
+- **Check live on Solana** re-reads the biggest positions from an RPC node in your browser, and **wallet lookup** finds any wallet's positions with `getProgramAccounts`, also in the browser.
+- The accuracy tracker reads each closed position's transaction (`getSignaturesForAddress` + `getTransaction`) to tell a keeper liquidation from a trader closing. Every row links to Solscan.
+
+
 ## Run it yourself
 
 ```bash
+cp .env.example .env              # optional: add your keys, then: set -a; . ./.env; set +a
 python3 indexer/build.py          # writes site/data/*.json (stdlib only, Python 3.9+)
 cd site && python3 -m http.server # open http://localhost:8000
 python3 -m unittest discover -s tests
@@ -53,7 +84,7 @@ Keys only ever live in repository secrets. Never commit them.
 - **Superteam × CoinGecko Long Tail hackathon** (Analytics, data and media).
 - **Solana Foundation Perps and Prediction Markets hackathon** (Infrastructure: data, analytics, risk dashboards).
 
-Built during the hackathon (Dec 2026): the on-chain decoder, the borrow-fee-aware liquidation engine, the indexer with incremental updates, the public site, live browser verification and wallet lookup. Before the hackathon LiqSense already published daily exchange-based liquidation maps on X and Telegram; this project adds the on-chain layer.
+Built during the hackathon, from Dec 1 2026: the on-chain decoder, the borrow-fee-aware liquidation engine, the indexer with incremental updates, the public site, live browser verification, the wallet lookup and the accuracy tracker. Before the hackathon LiqSense already published daily exchange-based liquidation maps on X and Telegram; this project adds the on-chain layer.
 
 ## Credits
 
