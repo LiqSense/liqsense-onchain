@@ -120,6 +120,14 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
     <div class="callouts" id="callouts"></div>
   </section>
 
+  <section class="card sec" id="accCard">
+    <h2>Does it work? Predicted vs actual liquidations</h2>
+    <p class="sub">Every few minutes we check the positions that disappeared. When a keeper liquidated one on Solana, we compare the level we predicted with the market price at that moment (Data by CoinGecko API).</p>
+    <div class="kpis" id="accKpis" style="margin:10px 0"></div>
+    <div class="scroll"><table id="accTbl"></table></div>
+    <p class="note" id="accNote"></p>
+  </section>
+
   <section class="grid2">
     <div class="card sec">
       <h2>Closest to liquidation<div class="ctrl"><button class="pill on" data-f="all">All</button><button class="pill" data-f="L">Longs</button><button class="pill" data-f="S">Shorts</button></div></h2>
@@ -183,7 +191,7 @@ const RPCS = ["https://api.mainnet-beta.solana.com","https://solana-rpc.publicno
 const CLOSE_FEE = 0.0006, MAX_LEV = 500, RATE_POWER = 1e9, USD = 1e6;
 
 let coin = "SOL", range = 0.10, filt = "all";
-let latest = null, hist = null, pos = {}, livePrice = {};
+let latest = null, hist = null, accData = null, pos = {}, livePrice = {};
 const $ = id => document.getElementById(id);
 const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 
@@ -381,6 +389,22 @@ function spark(){
   $("histSub").textContent = `Size that gets liquidated within 5% of price, every 5 minutes since ${new Date(t0*1000).toLocaleDateString()}.`;
 }
 
+function accuracy(){
+  if (!accData || !accData.events){ $("accKpis").innerHTML = `<div class="card">Collecting: results show up after the next few updates.</div>`; return; }
+  const byCoin = accData.by_coin && accData.by_coin[coin];
+  const useCoin = byCoin && byCoin.liquidations > 0;
+  const s = useCoin ? byCoin : accData.summary, label = useCoin ? coin : "all markets";
+  const k = (l, v, sub) => `<div class="card kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${sub}</div></div>`;
+  $("accKpis").innerHTML = k("Liquidations caught", (s.liquidations||0).toLocaleString(), `${usd(s.liquidated_usd)} on ${label}, last ${s.window_days} days`) +
+    k("Median miss", s.median_abs_err_pct != null ? s.median_abs_err_pct.toFixed(2) + "%" : "–", "our level vs price at liquidation") +
+    k("Within 1%", s.within_1pct != null ? s.within_1pct + "%" : "–", s.within_2pct != null ? `${s.within_2pct}% within 2%` : "") +
+    k("Closed by traders", (s.closed_by_trader||0).toLocaleString(), `of ${(s.checked||0).toLocaleString()} positions checked`);
+  const ev = accData.events.filter(e => e.kind === "liquidated" && e.price && (!useCoin || e.coin === coin)).sort((a,b) => b.t - a.t).slice(0, 10);
+  $("accTbl").innerHTML = ev.length ? `<tr><th>When</th><th>Market</th><th>Side</th><th>Size</th><th>We predicted</th><th>Price then</th><th>Miss</th><th>Proof</th></tr>` +
+    ev.map(e => `<tr><td>${ago(e.t)}</td><td>${e.coin}</td><td><span class="tag ${e.side}">${e.side==="L"?"LONG":"SHORT"}</span></td><td>${usd(e.size)}</td><td>${px(e.est_liq)}</td><td>${px(e.price)}</td><td class="${Math.abs(e.err_pct)<=1?"ok":""}">${pct(e.err_pct)}</td><td><a class="mono" href="https://solscan.io/tx/${e.sig}" target="_blank" rel="noopener">tx ↗</a></td></tr>`).join("") : `<tr><td class="empty">No liquidations caught yet for ${label}.</td></tr>`;
+  $("accNote").textContent = "A miss includes the gap between Jupiter's oracle and the CoinGecko price, and any collateral a trader added after our last read.";
+}
+
 function header(){
   if (!latest) return;
   const t = latest.updated, stale = Date.now()/1000 - t > 20*60;
@@ -389,7 +413,7 @@ function header(){
 }
 
 async function render(){
-  tabs(); header(); kpis(); oiBars(); spark();
+  tabs(); header(); kpis(); oiBars(); spark(); accuracy();
   try{ await loadCoin(coin); drawMap(); nearTable(); }catch(e){ $("callouts").innerHTML = `<div class="callout bad">Could not load positions: ${e.message}</div>`; }
 }
 
@@ -435,13 +459,13 @@ let rz; window.addEventListener("resize", () => { clearTimeout(rz); rz = setTime
 async function boot(){
   coin = store.get("liqsense_coin") || "SOL";
   try{
-    [latest, hist] = await Promise.all([getJSON("latest.json"), getJSON("history.json").catch(() => null)]);
+    [latest, hist, accData] = await Promise.all([getJSON("latest.json"), getJSON("history.json").catch(() => null), getJSON("accuracy.json").catch(() => null)]);
     if (!latest.coins[coin]) coin = Object.keys(latest.coins)[0];
     await livePx(); await render();
   }catch(e){ $("updated").textContent = "data unavailable"; $("kpis").innerHTML = `<div class="card">Could not load data: ${e.message}</div>`; }
 }
 async function refresh(){
-  try{ const l = await getJSON("latest.json"); if (l.updated !== latest.updated){ latest = l; pos = {}; hist = await getJSON("history.json").catch(() => hist); } await livePx(); render(); }catch(e){}
+  try{ const l = await getJSON("latest.json"); if (l.updated !== latest.updated){ latest = l; pos = {}; hist = await getJSON("history.json").catch(() => hist); accData = await getJSON("accuracy.json").catch(() => accData); } await livePx(); render(); }catch(e){}
 }
 const gh = location.hostname.match(/^([^.]+)\.github\.io$/); if (gh){ const repo = location.pathname.split("/").filter(Boolean)[0]; if (repo) $("repoLink").href = `https://github.com/${gh[1]}/${repo}`; }
 boot(); setInterval(refresh, 30000); setInterval(header, 30000);
