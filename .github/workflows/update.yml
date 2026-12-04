@@ -1,0 +1,49 @@
+name: Index Jupiter Perps and publish
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"     # GitHub runs this roughly every 15 minutes
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tests
+        run: python -m unittest discover -s tests -v
+      - name: Read every open position from Solana
+        env:
+          RPC_URL: ${{ secrets.RPC_URL }}            # optional: a Helius/Alchemy URL with your key
+          RPC_V2: ${{ vars.RPC_V2 }}                 # set to 1 if that RPC supports getProgramAccountsV2
+          COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
+        run: PREV_URL="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/data" python indexer/build.py
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
