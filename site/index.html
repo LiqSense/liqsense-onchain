@@ -442,14 +442,24 @@ $("walletBtn").onclick = async () => {
   if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(w)){ out.innerHTML = `<p class="bad note">That doesn't look like a Solana address.</p>`; return; }
   out.innerHTML = `<p class="note">Reading positions for ${short(w)} from Solana…</p>`;
   try{
-    const res = await rpc("getProgramAccounts",[PROGRAM,{encoding:"base64",dataSlice:{offset:0,length:201},filters:[{dataSize:216},{memcmp:{offset:0,bytes:DISC_B58}},{memcmp:{offset:8,bytes:w}}]}]);
-    const ps = res.map(a => decodePosition(a.pubkey, b64bytes(a.account.data[0]))).filter(Boolean);
-    if (!ps.length){ out.innerHTML = `<p class="note">No open Jupiter Perps positions for this wallet.</p>`; return; }
+    let ps, how = "Read live from Solana.";
+    try{
+      const res = await rpc("getProgramAccounts",[PROGRAM,{encoding:"base64",dataSlice:{offset:0,length:201},filters:[{dataSize:216},{memcmp:{offset:0,bytes:DISC_B58}},{memcmp:{offset:8,bytes:w}}]}]);
+      ps = res.map(a => decodePosition(a.pubkey, b64bytes(a.account.data[0]))).filter(Boolean);
+    }catch(e){
+      // Free public RPCs now refuse program-wide searches. Find the wallet's accounts in our index, then re-read them live.
+      const keys = [];
+      for (const c of Object.keys(latest.coins)){ const d = await loadCoin(c); d.rows.forEach(r => { if (r.owner === w) keys.push(r.pubkey); }); }
+      ps = [];
+      if (keys.length){ const res = await multi(keys,{encoding:"base64",dataSlice:{offset:0,length:201}}); ps = res.value.map((v,i) => v ? decodePosition(keys[i], b64bytes(v.data[0])) : null).filter(Boolean); }
+      how = "Found in our index (updated every few minutes), then re-read live from Solana.";
+    }
+    if (!ps.length){ out.innerHTML = `<p class="note">No open Jupiter Perps positions for this wallet. A position opened in the last few minutes shows up after the next update.</p>`; return; }
     const rates = await custodyRates([...new Set(ps.map(p => p.collCustody))]);
     const name = Object.fromEntries(Object.entries(CUSTODY).map(([k,v]) => [v,k]));
     out.innerHTML = `<table><tr><th>Market</th><th>Side</th><th>Size</th><th>Entry</th><th>Est. liq</th><th>Distance</th></tr>` + ps.map(p => {
       const c = name[p.custody] || "?", l = liqPrice(p, fee(p, rates)), cp = c in CUSTODY ? curPrice(c) : null, d = cp ? (l/cp-1)*100 : null;
-      return `<tr><td>${c}</td><td><span class="tag ${p.side}">${p.side==="L"?"LONG":"SHORT"}</span></td><td>${usd(p.size)}</td><td>${px(p.entry)}</td><td>${px(l)}</td><td class="${d!=null&&Math.abs(d)<5?"bad":""}">${d!=null?pct(d):"–"}</td></tr>`; }).join("") + `</table><p class="note">Read live from Solana. Distance uses price data by CoinGecko API.</p>`;
+      return `<tr><td>${c}</td><td><span class="tag ${p.side}">${p.side==="L"?"LONG":"SHORT"}</span></td><td>${usd(p.size)}</td><td>${px(p.entry)}</td><td>${px(l)}</td><td class="${d!=null&&Math.abs(d)<5?"bad":""}">${d!=null?pct(d):"–"}</td></tr>`; }).join("") + `</table><p class="note">${how} Distance uses price data by CoinGecko API.</p>`;
   }catch(e){ out.innerHTML = `<p class="bad note">Public RPC busy (${e.message}). Try again in a minute.</p>`; }
 };
 
