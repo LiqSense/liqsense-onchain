@@ -147,7 +147,7 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
     </div>
     <div class="card sec">
       <h2>Last 7 days</h2>
-      <p class="sub" id="histSub">Size that gets liquidated within 5% of price, tracked every 15 minutes.</p>
+      <p class="sub" id="histSub">Size that gets liquidated within 5% of price, re-read from Solana every 5 minutes.</p>
       <svg class="spark" id="spark"></svg>
       <div class="legend"><span><i style="background:var(--long)"></i>Longs within 5%</span><span><i style="background:var(--short)"></i>Shorts within 5%</span><span><i style="background:var(--accent)"></i>Price</span></div>
     </div>
@@ -368,7 +368,7 @@ function oiBars(){
 }
 
 function spark(){
-  const svg = $("spark"); if (!hist || !hist.rows || hist.rows.length < 2){ svg.innerHTML = `<text x="8" y="60" fill="#5d6878" font-size="13">History fills in as the indexer runs (every 15 min).</text>`; return; }
+  const svg = $("spark"); if (!hist || !hist.rows || hist.rows.length < 2){ svg.innerHTML = `<text x="8" y="60" fill="#5d6878" font-size="13">History fills in as the indexer runs (every 5 min).</text>`; return; }
   const rows = hist.rows.filter(r => r[coin]); const W = svg.clientWidth || 500, H = 120, m = 6;
   if (rows.length < 2){ svg.innerHTML = ""; return; }
   const t0 = rows[0].t, t1 = rows[rows.length-1].t;
@@ -378,12 +378,12 @@ function spark(){
   const line = (k, sc, col, w, dash) => `<polyline fill="none" stroke="${col}" stroke-width="${w}" ${dash?'stroke-dasharray="4 4"':""} points="${rows.map(r => `${X(r.t)},${H-m-sc(r[coin][k])*(H-2*m)}`).join(" ")}"/>`;
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   svg.innerHTML = line(3, v => v/maxL, "var(--long)", 2) + line(4, v => v/maxL, "var(--short)", 2) + line(0, v => (v-pmin)/Math.max(1e-9,pmax-pmin), "var(--accent)", 1.4, true);
-  $("histSub").textContent = `Size that gets liquidated within 5% of price, every 15 minutes since ${new Date(t0*1000).toLocaleDateString()}.`;
+  $("histSub").textContent = `Size that gets liquidated within 5% of price, every 5 minutes since ${new Date(t0*1000).toLocaleDateString()}.`;
 }
 
 function header(){
   if (!latest) return;
-  const t = latest.updated, stale = Date.now()/1000 - t > 45*60;
+  const t = latest.updated, stale = Date.now()/1000 - t > 20*60;
   $("dot").classList.toggle("stale", stale);
   $("updated").textContent = (stale ? "Last update " : "Updated ") + ago(t);
 }
@@ -444,7 +444,7 @@ async function refresh(){
   try{ const l = await getJSON("latest.json"); if (l.updated !== latest.updated){ latest = l; pos = {}; hist = await getJSON("history.json").catch(() => hist); } await livePx(); render(); }catch(e){}
 }
 const gh = location.hostname.match(/^([^.]+)\.github\.io$/); if (gh){ const repo = location.pathname.split("/").filter(Boolean)[0]; if (repo) $("repoLink").href = `https://github.com/${gh[1]}/${repo}`; }
-boot(); setInterval(refresh, 60000); setInterval(header, 30000);
+boot(); setInterval(refresh, 30000); setInterval(header, 30000);
 })();
 </script>
 </body>
