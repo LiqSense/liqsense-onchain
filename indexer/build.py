@@ -155,10 +155,12 @@ def main():
     latest = {"updated": int(time.time()), "program": jp.PROGRAM, "coins": {},
               "credits": "Prices and exchange open interest: Data by CoinGecko API. Positions: read from Solana."}
     hist = load_prev("history.json") or {"rows": []}
-    accuracy = load_prev("accuracy.json")
-    if not accuracy:
-        seed = os.path.join(os.path.dirname(os.path.abspath(__file__)), "accuracy_seed.json")
-        accuracy = json.load(open(seed)) if os.path.exists(seed) else {"events": []}
+    accuracy = load_prev("accuracy.json") or {"events": []}
+    seed = os.path.join(os.path.dirname(os.path.abspath(__file__)), "accuracy_seed.json")
+    if os.path.exists(seed):   # merge the seed history once, by signature
+        have = {e["sig"] for e in accuracy.get("events", [])}
+        accuracy["events"] = sorted([e for e in json.load(open(seed))["events"] if e["sig"] not in have]
+                                    + accuracy.get("events", []), key=lambda e: e["t"])
     new_events = []
     point = {"t": int(time.time())}
     for coin in COINS:
