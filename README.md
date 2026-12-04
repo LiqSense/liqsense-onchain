@@ -4,7 +4,7 @@
 
 Most liquidation maps guess. They take exchange open interest and spread it across made-up leverage tiers. On Solana we don't have to guess: every Jupiter Perps trade is a public account. LiqSense On-chain reads all of them, computes each position's liquidation price with Jupiter's own formula (borrow fees included), and shows where forced selling and buying is stacked.
 
-- **Live site:** https://liqsense.github.io/liqsense-onchain/ (updates about every 15 minutes)
+- **Live site:** https://liqsense.github.io/liqsense-onchain/ (price live every 30 seconds, every position re-read from Solana about every 5 minutes)
 - **Daily maps and commentary:** [@LiqSense](https://x.com/LiqSense) on X.
 
 ## What you get
@@ -16,7 +16,7 @@ Most liquidation maps guess. They take exchange open interest and spread it acro
 | **Check live on Solana** | One click re-reads those accounts from Solana in your browser and recomputes the levels. Nothing to trust. |
 | **Check your own positions** | Paste a wallet and see how far each of its Jupiter positions is from liquidation, read live. |
 | **On-chain vs exchanges** | Jupiter's exact open interest next to perp exchange open interest (Data by CoinGecko API). |
-| **7-day history** | How much size sits within 5% of liquidation, every 15 minutes. |
+| **7-day history** | How much size sits within 5% of liquidation, every 5 minutes. |
 
 ## How it works
 
