@@ -23,6 +23,7 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import jupiter_perps as jp  # noqa: E402
+import accuracy as acc  # noqa: E402
 
 RPC_URL = os.environ.get("RPC_URL") or "https://api.mainnet-beta.solana.com"
 RPC_V2 = os.environ.get("RPC_V2") == "1"
@@ -57,6 +58,12 @@ def prices():
     return {c: {"price": d[jp.COINGECKO_ID[c]]["usd"],
                 "change24h": d[jp.COINGECKO_ID[c]].get("usd_24h_change"),
                 "vol24h": d[jp.COINGECKO_ID[c]].get("usd_24h_vol")} for c in COINS}
+
+
+def price_series(coin, since):
+    """5-minute prices since a time, for matching liquidations to the market price (Data by CoinGecko API)."""
+    d = coingecko(f"/coins/{jp.COINGECKO_ID[coin]}/market_chart/range?vs_currency=usd&from={int(since)}&to={int(time.time())}")
+    return d.get("prices") or []
 
 
 def exchange_oi():
@@ -148,10 +155,23 @@ def main():
     latest = {"updated": int(time.time()), "program": jp.PROGRAM, "coins": {},
               "credits": "Prices and exchange open interest: Data by CoinGecko API. Positions: read from Solana."}
     hist = load_prev("history.json") or {"rows": []}
+    accuracy = load_prev("accuracy.json")
+    if not accuracy:
+        seed = os.path.join(os.path.dirname(os.path.abspath(__file__)), "accuracy_seed.json")
+        accuracy = json.load(open(seed)) if os.path.exists(seed) else {"events": []}
+    new_events = []
     point = {"t": int(time.time())}
     for coin in COINS:
         prev = load_prev(f"positions_{coin}.json")
         positions, slot, mode, full_at, total = collect(coin, prev)
+        if prev and prev.get("positions"):
+            try:   # which positions vanished since last run, and were they liquidated where we said?
+                series = price_series(coin, prev.get("updated", time.time() - 3600) - 600)
+                ev, gone = acc.check_market(RPC_URL, coin, prev["positions"], {p["pubkey"] for p in positions}, series)
+                new_events += ev
+                log(f"{coin}: {gone} positions gone, checked {len(ev)}, {sum(1 for e in ev if e['kind'] == 'liquidated')} liquidated")
+            except Exception as e:  # noqa: BLE001 - accuracy is a bonus, never block the map
+                log(f"{coin}: accuracy check skipped:", e)
         rates = jp.fetch_custody_rates(RPC_URL, {p["coll_custody"] for p in positions})
         jp.enrich(positions, rates)
         price = px[coin]["price"]
@@ -167,6 +187,11 @@ def main():
     hist["rows"] = [r for r in hist["rows"] if r["t"] > time.time() - HISTORY_DAYS * 86400] + [point]
     hist["fields"] = ["price", "long_usd", "short_usd", "longs_liq_within_5pct", "shorts_liq_within_5pct", "open"]
     write("history.json", hist)
+    seen = {e["sig"] for e in accuracy.get("events", [])}
+    events = (accuracy.get("events", []) + [e for e in new_events if e["sig"] not in seen])[-acc.KEEP_EVENTS:]
+    write("accuracy.json", {"updated": int(time.time()), "summary": acc.summarize(events),
+                            "by_coin": {c: acc.summarize([e for e in events if e["coin"] == c]) for c in COINS},
+                            "events": events})
     write("latest.json", latest)
     log(f"done in {time.time() - t0:.0f}s")
 
