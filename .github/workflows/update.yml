@@ -2,7 +2,7 @@ name: Index Jupiter Perps and publish
 
 on:
   schedule:
-    - cron: "*/15 * * * *"     # GitHub runs this roughly every 15 minutes
+    - cron: "*/5 * * * *"      # GitHub's fastest schedule; runs can start a few minutes late
   workflow_dispatch:
   push:
     branches: [main]
