@@ -2,8 +2,13 @@ name: Index Jupiter Perps and publish
 
 on:
   schedule:
-    - cron: "*/5 * * * *"      # GitHub's fastest schedule; runs can start a few minutes late
+    - cron: "17 * * * *"       # hourly safety net: GitHub throttles fast schedules on new repos
   workflow_dispatch:
+    inputs:
+      hop:
+        description: "Position in the 5-minute chain (internal)"
+        required: false
+        default: "0"
   push:
     branches: [main]
 
@@ -47,3 +52,24 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # Every update queues the next one about 5 minutes after it started, up to 72 in a row (about 6 hours).
+  # The hourly schedule (and any push) starts a chain again, so a broken link never stops updates for long.
+  # Two chains can't pile up: the pages concurrency group keeps one waiting run and cancels the older one.
+  next:
+    needs: deploy
+    if: always() && fromJSON(inputs.hop || '0') < 71
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Queue the next update
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          HOP: ${{ inputs.hop || '0' }}
+        run: |
+          started=$(gh run view "$GITHUB_RUN_ID" --json createdAt -q .createdAt)
+          wait=$(( 300 - ( $(date +%s) - $(date -d "$started" +%s) ) ))
+          if [ "$wait" -gt 0 ]; then sleep "$wait"; fi
+          gh workflow run update.yml --ref main -f hop=$(( HOP + 1 ))
