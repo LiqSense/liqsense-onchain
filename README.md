@@ -18,7 +18,7 @@ Every open position, its exact liquidation price, and a public scorecard of how 
 <p align="center">
   <img alt="Solana mainnet" src="https://img.shields.io/badge/data-Solana%20mainnet-9d8cff">
   <img alt="Updates" src="https://img.shields.io/badge/updates-every%20~5%20min-2fd6a3">
-  <img alt="Data by CoinGecko API" src="https://img.shields.io/badge/prices-CoinGecko%20API-8dc63f">
+  <a href="https://www.coingecko.com/en/api"><img alt="Data provided by CoinGecko API" src="https://img.shields.io/badge/data-CoinGecko%20API-8dc63f"></a>
   <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-5ec8ff">
 </p>
 
@@ -36,7 +36,7 @@ Every open position, its exact liquidation price, and a public scorecard of how 
 | **Closest to liquidation** | The biggest positions within 10% of their level, each linked to its account on Solscan. |
 | **Check live on Solana** | One click re-reads those accounts from Solana in your browser and recomputes the levels. Nothing to trust. |
 | **Check your own positions** | Paste a wallet and see how far each of its Jupiter positions is from liquidation, read live. |
-| **On-chain vs exchanges** | Jupiter's exact open interest next to perp exchange open interest (Data by CoinGecko API). |
+| **On-chain vs exchanges** | Jupiter's exact open interest next to perp exchange open interest (data provided by [CoinGecko API](https://www.coingecko.com/en/api)). |
 | **7-day history** | How much size sits within 5% of liquidation, every 5 minutes. |
 | **Does it work?** | The site grades itself: every liquidation a keeper actually executes on Solana is compared with the level we predicted. |
 
@@ -69,7 +69,7 @@ CoinGecko data is half of what the site says. Positions come from Solana; everyt
 - **`/derivatives`**: perp open interest on every major exchange, shown next to Jupiter's exact on-chain open interest ("On-chain vs exchanges").
 - **`/coins/{id}/market_chart/range`**: 5-minute price history, used by the accuracy tracker to find the market price at the exact moment each position was liquidated.
 
-"Data by CoinGecko API" is shown under the price, on the exchanges chart, in the accuracy card and in the footer. The key lives only in GitHub secrets (see `.env.example`).
+"Data provided by CoinGecko API", linked to coingecko.com as the [attribution guide](https://brand.coingecko.com/resources/attribution-guide) asks, is shown under the price, on the exchanges chart, in the accuracy card, in the closest-to-liquidation table and in the footer. The key lives only in GitHub secrets (see `.env.example`).
 
 ## How Solana is used
 
@@ -102,16 +102,27 @@ Keys only ever live in repository secrets. Never commit them.
 
 ## Built for
 
-- **Superteam × CoinGecko Long Tail hackathon** (Analytics, data and media).
-- **Solana Foundation Perps and Prediction Markets hackathon** (Infrastructure: data, analytics, risk dashboards).
+- **Superteam × CoinGecko Long Tail hackathon**, one track only: **Analytics, Data & Media**.
+- **Solana Foundation Perps and Prediction Markets hackathon** (data, analytics, risk dashboards).
 
-Built during the hackathon, from Dec 1 2026: the on-chain decoder, the borrow-fee-aware liquidation engine, the indexer with incremental updates, the public site, live browser verification, the wallet lookup and the accuracy tracker. Before the hackathon LiqSense already published daily exchange-based liquidation maps on X and Telegram; this project adds the on-chain layer.
+## Changes since Dec 1
+
+This repository was started on **Dec 1 2026, during the hackathon**, and everything in it was written from scratch in the build window. It is not a template, starter or Builder Kit recipe, and no earlier code is reused. Built from Dec 1:
+
+- the Jupiter Perps account decoder (raw bytes, layout documented in `indexer/jupiter_perps.py`)
+- the borrow-fee-aware liquidation engine and its unit tests
+- the indexer, including the 8-byte pre-scan and incremental updates
+- the public site: liquidation map, closest-to-liquidation table, on-chain vs exchanges, 7-day history
+- live verification and wallet lookup in the browser, straight against Solana
+- the accuracy tracker that grades every prediction against real keeper liquidations
+
+Before the hackathon LiqSense only published daily exchange-based liquidation maps on X and Telegram (estimates, no code shared with this project). This project is the new on-chain layer. Every number in this README and on the site comes from real mainnet data and links to its transaction.
 
 ## Credits
 
 Built by **LiqSense**. Questions, ideas or want to build on this? Reach out on X: [@LiqSense](https://x.com/LiqSense).
 
 
-Prices and exchange open interest: **Data by CoinGecko API**. Positions: read from Solana mainnet. Not affiliated with Jupiter.
+Prices and exchange open interest: **data provided by [CoinGecko API](https://www.coingecko.com/en/api)**. Positions: read from Solana mainnet. Not affiliated with Jupiter.
 
 MIT License.

@@ -170,7 +170,7 @@ footer .fine{margin-top:18px;color:var(--dim)}
 
   <section class="card sec" id="accCard">
     <h2><span class="ic">✓</span>Does it work? Predicted vs actual liquidations</h2>
-    <p class="sub">Every few minutes we check the positions that disappeared. When a keeper liquidated one on Solana, we compare the level we predicted with the market price at that moment (Data by CoinGecko API).</p>
+    <p class="sub">Every few minutes we check the positions that disappeared. When a keeper liquidated one on Solana, we compare the level we predicted with the market price at that moment (data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a>).</p>
     <div class="kpis" id="accKpis" style="margin:10px 0"></div>
     <div class="scroll"><table id="accTbl"></table></div>
     <p class="note" id="accNote"></p>
@@ -188,7 +188,7 @@ footer .fine{margin-top:18px;color:var(--dim)}
     </div>
     <div class="card sec">
       <h2><span class="ic">⇄</span>On-chain vs exchanges</h2>
-      <p class="sub">Open interest on Jupiter Perps (read from Solana) next to the biggest perp exchanges (Data by CoinGecko API).</p>
+      <p class="sub">Open interest on Jupiter Perps (read from Solana) next to the biggest perp exchanges (data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a>).</p>
       <div id="oiBars"></div>
       <p class="note" id="oiNote"></p>
     </div>
@@ -225,9 +225,9 @@ footer .fine{margin-top:18px;color:var(--dim)}
     <div class="cols">
       <div><div class="logo" style="margin-bottom:8px">LiqSense</div><span>The liquidation map for Jupiter Perps, read straight from Solana. Free and open source (MIT).</span></div>
       <div><h4>Project</h4><a href="https://github.com/" id="repoLink" target="_blank" rel="noopener">Source code on GitHub</a><a href="#howCard">How it works</a><a href="#accCard">Accuracy</a></div>
-      <div><h4>Follow</h4><a href="https://x.com/LiqSense" target="_blank" rel="noopener">@LiqSense on X</a><span class="cg">Data by CoinGecko API</span></div>
+      <div><h4>Follow</h4><a href="https://x.com/LiqSense" target="_blank" rel="noopener">@LiqSense on X</a><span class="cg">Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a></span></div>
     </div>
-    <div class="fine">Prices and exchange open interest: Data by CoinGecko API. Positions read from Solana mainnet. Not affiliated with Jupiter. Market data, not financial advice.</div>
+    <div class="fine">Prices and exchange open interest: data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a>. Positions read from Solana mainnet. Not affiliated with Jupiter. Market data, not financial advice.</div>
   </div>
 </footer>
 
@@ -332,7 +332,7 @@ function kpis(){
   const L = latest.coins[coin], s = L.summary, p = curPrice(coin), ch = curChange(coin);
   const lr = s.long_usd / Math.max(1, s.long_usd + s.short_usd) * 100;
   $("kpis").innerHTML = `
-    <div class="card kpi"><div class="l">${coin} price</div><div class="v">${px(p)}</div><div class="s ${ch>=0?"up":"down"}">${ch!=null?pct(ch)+" 24h":""} <span class="note">· Data by CoinGecko API</span></div></div>
+    <div class="card kpi"><div class="l">${coin} price</div><div class="v">${px(p)}</div><div class="s ${ch>=0?"up":"down"}">${ch!=null?pct(ch)+" 24h":""} <span class="note">· Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a></span></div></div>
     <div class="card kpi"><div class="l">Open interest on Jupiter</div><div class="v">${usd(s.long_usd + s.short_usd)}</div><div class="s"><span class="down">${usd(s.long_usd)} long</span> · <span class="up">${usd(s.short_usd)} short</span> · ${lr.toFixed(0)}% long</div></div>
     <div class="card kpi"><div class="l">Liquidated by a 5% move</div><div class="split"><b class="down">${usd(s.longs_liq_within_5pct)}</b><span class="note">longs if ↓</span></div><div class="split"><b class="up">${usd(s.shorts_liq_within_5pct)}</b><span class="note">shorts if ↑</span></div></div>
     <div class="card kpi"><div class="l">Open positions</div><div class="v">${s.open.toLocaleString()}</div><div class="s">read at Solana slot ${(L.slot||0).toLocaleString()}</div></div>`;
@@ -522,7 +522,7 @@ $("walletBtn").onclick = async () => {
     const name = Object.fromEntries(Object.entries(CUSTODY).map(([k,v]) => [v,k]));
     out.innerHTML = `<table><tr><th>Market</th><th>Side</th><th>Size</th><th>Entry</th><th>Est. liq</th><th>Distance</th></tr>` + ps.map(p => {
       const c = name[p.custody] || "?", l = liqPrice(p, fee(p, rates)), cp = c in CUSTODY ? curPrice(c) : null, d = cp ? (l/cp-1)*100 : null;
-      return `<tr><td>${c}</td><td><span class="tag ${p.side}">${p.side==="L"?"LONG":"SHORT"}</span></td><td>${usd(p.size)}</td><td>${px(p.entry)}</td><td>${px(l)}</td><td class="${d!=null&&Math.abs(d)<5?"bad":""}">${d!=null?pct(d):"–"}</td></tr>`; }).join("") + `</table><p class="note">${how} Distance uses price data by CoinGecko API.</p>`;
+      return `<tr><td>${c}</td><td><span class="tag ${p.side}">${p.side==="L"?"LONG":"SHORT"}</span></td><td>${usd(p.size)}</td><td>${px(p.entry)}</td><td>${px(l)}</td><td class="${d!=null&&Math.abs(d)<5?"bad":""}">${d!=null?pct(d):"–"}</td></tr>`; }).join("") + `</table><p class="note">${how} Distance uses price data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a>.</p>`;
   }catch(e){ out.innerHTML = `<p class="bad note">Public RPC busy (${e.message}). Try again in a minute.</p>`; }
 };
 
