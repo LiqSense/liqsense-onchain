@@ -1,11 +1,30 @@
-# LiqSense On-chain: the Jupiter Perps liquidation map
+<p align="center">
+  <img src="docs/hero.png" alt="LiqSense On-chain: the liquidation map for Jupiter Perps" width="100%">
+</p>
 
-**Every open Jupiter Perps position, read straight from Solana. See exactly where SOL, ETH and BTC longs and shorts get liquidated.**
+<h1 align="center">LiqSense On-chain</h1>
 
-Most liquidation maps guess. They take exchange open interest and spread it across made-up leverage tiers. On Solana we don't have to guess: every Jupiter Perps trade is a public account. LiqSense On-chain reads all of them, computes each position's liquidation price with Jupiter's own formula (borrow fees included), and shows where forced selling and buying is stacked.
+<p align="center"><b>The liquidation map for Jupiter Perps, read straight from Solana.</b><br>
+Every open position, its exact liquidation price, and a public scorecard of how close we get.</p>
 
-- **Live site:** https://liqsense.github.io/liqsense-onchain/ (price live every 30 seconds, every position re-read from Solana about every 5 minutes)
-- **Daily maps and commentary:** [@LiqSense](https://x.com/LiqSense) on X.
+<p align="center">
+  <a href="https://liqsense.github.io/liqsense-onchain/"><b>▶ Open the live app</b></a> ·
+  <a href="#proof-it-works-predicted-vs-actual-liquidations">Accuracy</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#run-it-yourself">Run it yourself</a> ·
+  <a href="https://x.com/LiqSense">@LiqSense</a>
+</p>
+
+<p align="center">
+  <img alt="Solana mainnet" src="https://img.shields.io/badge/data-Solana%20mainnet-9d8cff">
+  <img alt="Updates" src="https://img.shields.io/badge/updates-every%20~5%20min-2fd6a3">
+  <img alt="Data by CoinGecko API" src="https://img.shields.io/badge/prices-CoinGecko%20API-8dc63f">
+  <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-5ec8ff">
+</p>
+
+---
+
+**Most liquidation maps guess.** They take exchange open interest and spread it over made-up leverage tiers. On Solana we don't have to guess: every Jupiter Perps trade is a public account. LiqSense On-chain reads all of them, computes each position's liquidation price with Jupiter's own formula (borrow fees included), and shows where forced selling and buying is stacked.
 
 ![The SOL liquidation map](docs/map.png)
 
@@ -24,6 +43,8 @@ Most liquidation maps guess. They take exchange open interest and spread it acro
 ## Proof it works: predicted vs actual liquidations
 
 On every run, positions that were open last time and are gone now are checked on Solana (`indexer/accuracy.py`). The position account's latest transaction says whether a keeper liquidated it (Jupiter's `Liquidate` instruction is in its logs) or the trader closed it. For each real liquidation we compare our predicted level with the market price at that moment, from CoinGecko's 5-minute price history.
+
+Latest 7-day window (Dec 7): **400 closed positions checked, 53 were real keeper liquidations ($548K). Median miss 0.28%, 98% within 1%, 100% within 2%.**
 
 First day (Dec 4): **71 liquidations caught across SOL, ETH and BTC ($6.57M), median miss 0.38%, 82% within 1%, 96% within 2%.** The two biggest: a $1.8M long predicted at $65.94 and liquidated at $65.92, and a $1.69M long predicted at $62.69 and liquidated with SOL at $62.52. The live numbers and every transaction are on the site.
 
@@ -87,6 +108,9 @@ Keys only ever live in repository secrets. Never commit them.
 Built during the hackathon, from Dec 1 2026: the on-chain decoder, the borrow-fee-aware liquidation engine, the indexer with incremental updates, the public site, live browser verification, the wallet lookup and the accuracy tracker. Before the hackathon LiqSense already published daily exchange-based liquidation maps on X and Telegram; this project adds the on-chain layer.
 
 ## Credits
+
+Built by **LiqSense**. Questions, ideas or want to build on this? Reach out on X: [@LiqSense](https://x.com/LiqSense).
+
 
 Prices and exchange open interest: **Data by CoinGecko API**. Positions: read from Solana mainnet. Not affiliated with Jupiter.
 

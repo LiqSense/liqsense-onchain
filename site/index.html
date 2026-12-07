@@ -7,6 +7,10 @@
 <meta name="description" content="Every open Jupiter Perps position, read straight from Solana. See where SOL, ETH and BTC longs and shorts get liquidated.">
 <meta property="og:title" content="LiqSense · On-chain liquidation map">
 <meta property="og:description" content="Every open Jupiter Perps position, read straight from Solana. See where liquidations cluster.">
+<meta property="og:image" content="https://raw.githubusercontent.com/liqsense/liqsense-onchain/main/docs/map.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0a0d12">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23151b25'/%3E%3Crect x='7' y='16' width='3' height='9' rx='1.5' fill='%23ff5d73'/%3E%3Crect x='12' y='11' width='3' height='14' rx='1.5' fill='%23ff5d73' opacity='.7'/%3E%3Crect x='17' y='7' width='3' height='18' rx='1.5' fill='%239d8cff'/%3E%3Crect x='22' y='13' width='3' height='12' rx='1.5' fill='%232fd6a3'/%3E%3C/svg%3E">
 <style>
 :root{
   --bg:#0a0d12;--panel:#11161e;--panel2:#161d27;--line:#232c39;--text:#e7edf5;--mute:#8a97a8;--dim:#5d6878;
@@ -90,6 +94,42 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
 .cg{color:var(--mute);font-weight:600}
 @media(max-width:900px){.kpis{grid-template-columns:1fr 1fr}.grid2,.how,.callouts{grid-template-columns:1fr}.chartbox{height:340px}.live span.t{display:none}}
 @media(max-width:520px){.bar{height:auto;padding:10px 0;flex-wrap:wrap}.tabs{margin-left:0}.kpi .v{font-size:20px}}
+
+/* ---- polish ---- */
+html{scroll-behavior:smooth}
+body{background:radial-gradient(1200px 500px at 15% -10%,rgba(157,140,255,.10),transparent 60%),radial-gradient(900px 420px at 95% 0%,rgba(94,200,255,.07),transparent 60%),var(--bg);background-attachment:fixed}
+.hero{padding:44px 0 14px}
+.hero .eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:var(--accent);background:rgba(157,140,255,.10);border:1px solid rgba(157,140,255,.28);padding:5px 11px;border-radius:999px;margin-bottom:14px}
+.hero h1{font-size:clamp(26px,4vw,42px);line-height:1.12;letter-spacing:-.6px;margin:0 0 12px;max-width:900px}
+.hero h1 em{font-style:normal;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{font-size:16px;line-height:1.55;max-width:780px}
+.cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.cta a{display:inline-flex;align-items:center;gap:7px;padding:9px 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--text);font-weight:600;font-size:14px}
+.cta a:hover{text-decoration:none;border-color:var(--accent)}
+.cta a.primary{background:linear-gradient(90deg,var(--accent),var(--accent2));color:#0b0b14;border:0}
+.proof{display:flex;gap:18px;flex-wrap:wrap;margin-top:18px;color:var(--mute);font-size:13.5px}
+.proof b{color:var(--text);font-variant-numeric:tabular-nums}
+.proof span{display:inline-flex;align-items:center;gap:7px}
+.proof i{width:7px;height:7px;border-radius:50%;background:var(--short);display:inline-block}
+.card{border-radius:16px;box-shadow:0 1px 0 rgba(255,255,255,.03) inset,0 10px 30px rgba(0,0,0,.18)}
+.sec{margin:16px 0;scroll-margin-top:76px}
+.sec h2{font-size:18px;letter-spacing:-.2px}
+.sec h2 .ic{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:8px;background:var(--panel2);border:1px solid var(--line);font-size:14px}
+.kpi{transition:border-color .2s}.kpi:hover{border-color:#2f3a4a}
+.kpi .v{font-size:26px}
+details.read{margin:-4px 0 12px;font-size:13.5px;color:var(--mute)}
+details.read summary{cursor:pointer;color:var(--accent2);list-style:none;display:inline-flex;gap:6px;align-items:center}
+details.read summary::-webkit-details-marker{display:none}
+details.read ul{margin:8px 0 0;padding-left:18px;line-height:1.6}
+details.read li b{color:var(--text)}
+tbody tr:hover td{background:rgba(255,255,255,.02)}
+.btn{transition:filter .15s}.btn:hover{filter:brightness(1.1)}
+footer{padding:30px 0 50px}
+footer .cols{display:grid;grid-template-columns:2fr 1fr 1fr;gap:24px}
+footer h4{margin:0 0 8px;color:var(--mute);font-size:12.5px;text-transform:uppercase;letter-spacing:.6px}
+footer a{display:block;margin:4px 0}
+footer .fine{margin-top:18px;color:var(--dim)}
+@media(max-width:900px){footer .cols{grid-template-columns:1fr}.hero{padding:30px 0 8px}}
 </style>
 </head>
 <body>
@@ -106,22 +146,30 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
 
 <main class="wrap">
   <section class="hero">
-    <h1>Where Jupiter Perps traders get liquidated, read straight from Solana</h1>
-    <p>Every open position on Jupiter Perps is a Solana account. We read all of them, compute each one's liquidation price with Jupiter's own formula (borrow fees included), and show where forced selling and buying is stacked. No exchange estimates, no guesswork about leverage.</p>
+    <div class="eyebrow">◎ Live on Solana mainnet · updated every ~5 minutes</div>
+    <h1>See where Jupiter Perps traders get liquidated, <em>read straight from Solana</em></h1>
+    <p>Every open position on Jupiter Perps is a public Solana account. We read all of them, work out each one's exact liquidation price with Jupiter's own formula (borrow fees included), and show where forced selling and buying is stacked. No exchange estimates, no guessing at leverage.</p>
+    <div class="cta"><a class="primary" href="#map">View the map</a><a href="#accCard">How accurate is it?</a><a href="#walletCard">Check your wallet</a><a href="#howCard">How it works</a></div>
+    <div class="proof" id="heroProof"></div>
   </section>
 
   <section class="kpis" id="kpis"></section>
 
-  <section class="card sec">
+  <section class="card sec" id="map">
     <h2 id="mapTitle">Liquidation map<div class="ctrl" id="rangeCtl"></div></h2>
     <p class="sub">Each bar is the position size that gets liquidated if price trades there. Longs (red) sit below price, shorts (green) above. Lines show the running total from current price outward.</p>
+    <details class="read"><summary>ⓘ How to read this map</summary><ul>
+      <li><b>Tall bars close to price</b> are where a move could force a lot of selling (red) or buying (green) at once.</li>
+      <li><b>Dashed lines</b> add it all up: how much gets liquidated if price moves that far.</li>
+      <li><b>Hover a bar</b> (or tap on a phone) to see its exact size and how many positions are in it.</li>
+      <li>Switch <b>SOL / ETH / BTC</b> at the top, and <b>±5 / 10 / 20%</b> for how far out to look.</li></ul></details>
     <div class="chartbox" id="chartbox"><svg class="chart" id="chart"></svg><div class="tip" id="tip"></div></div>
     <div class="legend"><span><i style="background:var(--long)"></i>Long liquidations</span><span><i style="background:var(--short)"></i>Short liquidations</span><span><i style="background:var(--accent)"></i>Current price</span><span>Dashed lines: cumulative</span></div>
     <div class="callouts" id="callouts"></div>
   </section>
 
   <section class="card sec" id="accCard">
-    <h2>Does it work? Predicted vs actual liquidations</h2>
+    <h2><span class="ic">✓</span>Does it work? Predicted vs actual liquidations</h2>
     <p class="sub">Every few minutes we check the positions that disappeared. When a keeper liquidated one on Solana, we compare the level we predicted with the market price at that moment (Data by CoinGecko API).</p>
     <div class="kpis" id="accKpis" style="margin:10px 0"></div>
     <div class="scroll"><table id="accTbl"></table></div>
@@ -130,7 +178,7 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
 
   <section class="grid2">
     <div class="card sec">
-      <h2>Closest to liquidation<div class="ctrl"><button class="pill on" data-f="all">All</button><button class="pill" data-f="L">Longs</button><button class="pill" data-f="S">Shorts</button></div></h2>
+      <h2><span class="ic">⚠</span>Closest to liquidation<div class="ctrl"><button class="pill on" data-f="all">All</button><button class="pill" data-f="L">Longs</button><button class="pill" data-f="S">Shorts</button></div></h2>
       <p class="sub">Biggest positions within 10% of their liquidation price. Every row links to the account on Solana so anyone can check it.</p>
       <div class="scroll"><table id="nearTbl"></table></div>
       <div class="row" style="margin-top:10px;justify-content:space-between;flex-wrap:wrap">
@@ -139,7 +187,7 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
       </div>
     </div>
     <div class="card sec">
-      <h2>On-chain vs exchanges</h2>
+      <h2><span class="ic">⇄</span>On-chain vs exchanges</h2>
       <p class="sub">Open interest on Jupiter Perps (read from Solana) next to the biggest perp exchanges (Data by CoinGecko API).</p>
       <div id="oiBars"></div>
       <p class="note" id="oiNote"></p>
@@ -147,22 +195,22 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
   </section>
 
   <section class="grid2">
-    <div class="card sec">
-      <h2>Check your own positions</h2>
+    <div class="card sec" id="walletCard">
+      <h2><span class="ic">◎</span>Check your own positions</h2>
       <p class="sub">Paste a Solana wallet. We look up its Jupiter Perps positions live on-chain and show how far each one is from liquidation.</p>
       <div class="row"><input type="text" id="wallet" placeholder="Wallet address (e.g. 7xKX…)" autocomplete="off" spellcheck="false"><button class="btn" id="walletBtn">Look up</button></div>
       <div id="walletOut" class="scroll" style="margin-top:10px"></div>
     </div>
     <div class="card sec">
-      <h2>Last 7 days</h2>
+      <h2><span class="ic">↗</span>Last 7 days</h2>
       <p class="sub" id="histSub">Size that gets liquidated within 5% of price, re-read from Solana every 5 minutes.</p>
       <svg class="spark" id="spark"></svg>
       <div class="legend"><span><i style="background:var(--long)"></i>Longs within 5%</span><span><i style="background:var(--short)"></i>Shorts within 5%</span><span><i style="background:var(--accent)"></i>Price</span></div>
     </div>
   </section>
 
-  <section class="card sec">
-    <h2>How it works</h2>
+  <section class="card sec" id="howCard">
+    <h2><span class="ic">⚙</span>How it works</h2>
     <div class="how" style="margin-top:10px">
       <div><h3>1 · Read every position</h3><p>An indexer scans program <span class="mono">PERPHjGB…qJu</span> for every Position account on the SOL, ETH and BTC markets, keeps the open ones, and decodes size, entry, collateral and the borrow-fee snapshot from the raw bytes.</p></div>
       <div><h3>2 · Compute the liquidation price</h3><p>Jupiter's formula: entry ∓ (collateral − close fee − accrued borrow fee − size/500) × entry / size. Borrow fees come from each position's collateral custody, so the estimate tightens as positions age.</p></div>
@@ -173,9 +221,13 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
 </main>
 
 <footer>
-  <div class="wrap">
-    <span><span class="cg">Data by CoinGecko API</span> (prices, exchange open interest) · Positions read from Solana</span>
-    <span>Built by <a href="https://x.com/LiqSense" target="_blank" rel="noopener">@LiqSense</a> · <a href="https://github.com/" id="repoLink" target="_blank" rel="noopener">Open source</a></span>
+  <div class="wrap" style="display:block">
+    <div class="cols">
+      <div><div class="logo" style="margin-bottom:8px">LiqSense</div><span>The liquidation map for Jupiter Perps, read straight from Solana. Free and open source (MIT).</span></div>
+      <div><h4>Project</h4><a href="https://github.com/" id="repoLink" target="_blank" rel="noopener">Source code on GitHub</a><a href="#howCard">How it works</a><a href="#accCard">Accuracy</a></div>
+      <div><h4>Follow</h4><a href="https://x.com/LiqSense" target="_blank" rel="noopener">@LiqSense on X</a><span class="cg">Data by CoinGecko API</span></div>
+    </div>
+    <div class="fine">Prices and exchange open interest: Data by CoinGecko API. Positions read from Solana mainnet. Not affiliated with Jupiter. Market data, not financial advice.</div>
   </div>
 </footer>
 
@@ -389,7 +441,18 @@ function spark(){
   $("histSub").textContent = `Size that gets liquidated within 5% of price, every 5 minutes since ${new Date(t0*1000).toLocaleDateString()}.`;
 }
 
+function heroProof(){
+  const el = $("heroProof"); if (!el || !latest) return;
+  const tot = COINS.reduce((a,c) => a + ((latest.coins[c]||{}).summary ? ((latest.coins[c].summary.long_usd||0) + (latest.coins[c].summary.short_usd||0)) : 0), 0);
+  const n = COINS.reduce((a,c) => a + (((latest.coins[c]||{}).summary||{}).positions || ((latest.coins[c]||{}).summary||{}).open || 0), 0);
+  const a = accData && accData.summary;
+  el.innerHTML = (n ? `<span><i></i><b>${n.toLocaleString()}</b> open positions read</span>` : "") +
+    (tot ? `<span><i></i><b>${usd(tot)}</b> open interest tracked</span>` : "") +
+    (a && a.liquidations ? `<span><i></i><b>${a.median_abs_err_pct.toFixed(2)}%</b> median miss on <b>${a.liquidations}</b> real liquidations</span>` : "");
+}
+
 function accuracy(){
+  try { heroProof(); } catch (e) {}
   if (!accData || !accData.events){ $("accKpis").innerHTML = `<div class="card">Collecting: results show up after the next few updates.</div>`; return; }
   const byCoin = accData.by_coin && accData.by_coin[coin];
   const useCoin = byCoin && byCoin.liquidations > 0;
