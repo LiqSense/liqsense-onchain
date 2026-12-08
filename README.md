@@ -12,6 +12,7 @@ Every open position, its exact liquidation price, and a public scorecard of how 
   <a href="#proof-it-works-predicted-vs-actual-liquidations">Accuracy</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="#run-it-yourself">Run it yourself</a> ·
+  <a href="https://x.com/LiqSense/status/2130122991656935840">Demo video (2 min)</a> ·
   <a href="https://x.com/LiqSense">@LiqSense</a>
 </p>
 
@@ -104,6 +105,8 @@ Keys only ever live in repository secrets. Never commit them.
 
 - **Superteam × CoinGecko Long Tail hackathon**, one track only: **Analytics, Data & Media**.
 - **Solana Foundation Perps and Prediction Markets hackathon** (data, analytics, risk dashboards).
+
+Demo video (1:53): https://x.com/LiqSense/status/2130122991656935840
 
 ## Changes since Dec 1
 
