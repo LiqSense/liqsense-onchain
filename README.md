@@ -60,6 +60,8 @@ Exchange liquidation maps can't see positions. They take open interest, assume a
 - **Where positions were opened:** 7 days of hourly prices and volume (`/coins/{id}/market_chart?days=7`), weighted by volume with a 48-hour half-life.
 - **Leverage mix:** 5x, 10x, 20x, 25x, 50x and 100x with 0.5% maintenance margin. The assumptions are printed on the site so anyone can disagree with them.
 
+![Estimated vs exact on SOL, live data from Dec 13: the dashed outlines are the exchange-style estimate, the solid bars are the real positions on Solana](docs/estimate.png)
+
 Both maps are scaled to their own totals (each side as a share per 1% of price), so the comparison is about shape, not size. The card shows how much of each map the two models agree on, how much each puts within 5% of price, the **biggest false signal** (a cluster the estimate shows that isn't on-chain) and the **biggest blind spot** (a real cluster the estimate misses). It also shows open-interest-weighted funding across exchanges from the same CoinGecko data.
 
 Jupiter is its own venue, so this compares the standard method with the real shape of one public book, not two copies of the same book. It answers a practical question: if a trader only had the estimate, where would they be wrong?
