@@ -57,6 +57,9 @@ svg.chart{width:100%;height:100%;display:block}
 .tip .row{display:flex;justify-content:space-between;gap:16px}
 .legend{display:flex;gap:16px;flex-wrap:wrap;color:var(--mute);font-size:12.5px;margin-top:8px}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.newtag{font-size:11px;font-weight:700;letter-spacing:.5px;color:#0a0d12;background:linear-gradient(90deg,var(--accent),var(--accent2));padding:2px 8px;border-radius:999px}
+.estbox{position:relative;width:100%;height:260px}
+.legend i.hollow{background:transparent;border:1.5px dashed var(--mute)}
 .callouts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
 .callout{border-radius:12px;padding:12px 14px;border:1px solid var(--line);background:var(--panel2);font-size:14px}
 .callout b{font-variant-numeric:tabular-nums}
@@ -166,6 +169,15 @@ footer .fine{margin-top:18px;color:var(--dim)}
     <div class="chartbox" id="chartbox"><svg class="chart" id="chart"></svg><div class="tip" id="tip"></div></div>
     <div class="legend"><span><i style="background:var(--long)"></i>Long liquidations</span><span><i style="background:var(--short)"></i>Short liquidations</span><span><i style="background:var(--accent)"></i>Current price</span><span>Dashed lines: cumulative</span></div>
     <div class="callouts" id="callouts"></div>
+  </section>
+
+  <section class="card sec" id="estCard">
+    <h2><span class="ic">≈</span>Estimated vs exact <span class="newtag">NEW</span></h2>
+    <p class="sub">Exchange liquidation maps can't see positions. They spread open interest over guessed leverage and guessed entry prices. We rebuild that standard estimate from <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a> data (perp open interest across exchanges, 7 days of hourly prices and volume) and put it next to the exact map read from Solana. Where they disagree, a trader reading the estimate would be wrong.</p>
+    <div class="kpis" id="estKpis"></div>
+    <div class="estbox"><svg class="chart" id="estChart"></svg></div>
+    <div class="legend"><span><i style="background:var(--long)"></i>Exact longs (Solana)</span><span><i style="background:var(--short)"></i>Exact shorts (Solana)</span><span><i class="hollow"></i>Estimate from exchange data</span><span>Each side as % of its own total, per 1% of price</span></div>
+    <p class="note" id="estNote"></p>
   </section>
 
   <section class="card sec" id="accCard">
@@ -468,6 +480,39 @@ function accuracy(){
   $("accNote").textContent = "A miss includes the gap between Jupiter's oracle and the CoinGecko price, and any collateral a trader added after our last read.";
 }
 
+function estimateCard(){
+  const L = latest.coins[coin], E = L && L.estimate;
+  if (!E || !E.buckets){ $("estKpis").innerHTML = `<div class="card">Collecting: the comparison shows after the next update.</div>`; $("estChart").innerHTML = ""; $("estNote").textContent = ""; return; }
+  const sL = E.sides.L, sS = E.sides.S, f = E.funding;
+  const k = (l, v, sub) => `<div class="card kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${sub}</div></div>`;
+  $("estKpis").innerHTML =
+    k("Map in agreement", `${sL.overlap.toFixed(0)}% · ${sS.overlap.toFixed(0)}%`, "longs · shorts: share of each map both models put in the same place") +
+    k("Longs within 5% below", `${sL.near5_est.toFixed(0)}% <span class="note">est</span> / ${sL.near5_exact.toFixed(0)}% <span class="note">exact</span>`, sL.near5_est > sL.near5_exact ? "the estimate overstates the nearby long flush" : "more nearby long risk than the estimate shows") +
+    k("Shorts within 5% above", `${sS.near5_est.toFixed(0)}% <span class="note">est</span> / ${sS.near5_exact.toFixed(0)}% <span class="note">exact</span>`, sS.near5_est > sS.near5_exact ? "the estimate overstates the nearby squeeze" : "more nearby short risk than the estimate shows") +
+    k("Funding across exchanges", f && f.oi_weighted != null ? (f.oi_weighted >= 0 ? "+" : "") + f.oi_weighted.toFixed(4) + "%" : "–", f ? `OI-weighted over ${f.venues} venues · ${f.positive} paying longs, ${f.negative} paying shorts` : "CoinGecko derivatives");
+  const svg = $("estChart"), W = svg.clientWidth || 800, H = 260, m = {l:44,r:12,t:12,b:26};
+  const B = E.buckets, n = B.length, bw = (W-m.l-m.r)/n, price = E.price;
+  const max = Math.max(1, ...B.map(b => Math.max(b[1], b[2], b[3], b[4])));
+  const Y = v => H-m.b-(v/max)*(H-m.t-m.b);
+  let g = "";
+  for (let v = 0; v <= max; v += Math.max(1, Math.ceil(max/4))){ g += `<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#1b2330"/><text x="${m.l-6}" y="${Y(v)+4}" fill="#5d6878" font-size="11" text-anchor="end">${v}%</text>`; }
+  B.forEach((b, i) => {
+    const x = m.l + i*bw, below = b[0] < price, ex = below ? b[3] : b[4], es = below ? b[1] : b[2], col = below ? "var(--long)" : "var(--short)";
+    if (ex > 0) g += `<rect x="${x+1}" y="${Y(ex)}" width="${Math.max(1,bw-2)}" height="${H-m.b-Y(ex)}" rx="2" fill="${col}" opacity=".85"><title>${px(b[0])}: exact ${ex.toFixed(1)}%, estimate ${es.toFixed(1)}%</title></rect>`;
+    if (es > 0) g += `<rect x="${x+1}" y="${Y(es)}" width="${Math.max(1,bw-2)}" height="${H-m.b-Y(es)}" rx="2" fill="none" stroke="#c9d3df" stroke-dasharray="3 2" stroke-width="1.2"><title>${px(b[0])}: estimate ${es.toFixed(1)}%, exact ${ex.toFixed(1)}%</title></rect>`;
+    if (i % Math.ceil(n/8) === 0) g += `<text x="${x+bw/2}" y="${H-8}" fill="#5d6878" font-size="11" text-anchor="middle">${px(b[0])}</text>`;
+  });
+  const lo = B[0][0] - (B[1][0]-B[0][0])/2, step = B[1][0]-B[0][0], xp = m.l + (price-lo)/step*bw;
+  g += `<line x1="${xp}" x2="${xp}" y1="${m.t}" y2="${H-m.b}" stroke="var(--accent)" stroke-width="1.5"/><text x="${xp+4}" y="${m.t+10}" fill="var(--accent)" font-size="11">${px(price)}</text>`;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.innerHTML = g;
+  const mx = sL.miss_est - sL.miss_exact >= sS.miss_est - sS.miss_exact ? ["longs", sL] : ["shorts", sS];
+  const hd = sL.hidden_exact - sL.hidden_est >= sS.hidden_exact - sS.hidden_est ? ["longs", sL] : ["shorts", sS];
+  $("estNote").innerHTML = `Biggest false signal: the estimate puts <b>${mx[1].miss_est}%</b> of ${mx[0]} at ${px(mx[1].miss_px)}, where Solana shows <b>${mx[1].miss_exact}%</b>. ` +
+    `Biggest blind spot: <b>${hd[1].hidden_exact}%</b> of real ${hd[0]} sit at ${px(hd[1].hidden_px)}, where the estimate shows ${hd[1].hidden_est}%. ` +
+    `Method: open interest from ${f ? f.venues : "all"} exchanges spread over ${E.method.entries} hourly entries (weighted by volume, half-life ${E.method.half_life_h} h) and leverage ${E.method.leverage_mix.map(x => x[0] + "x").join(", ")} with ${E.method.maintenance*100}% maintenance. ` +
+    `Jupiter is a different venue than the exchanges, so this compares the shape of the standard method with the real shape of one book, not two copies of the same book. Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a>.`;
+}
+
 function header(){
   if (!latest) return;
   const t = latest.updated, stale = Date.now()/1000 - t > 20*60;
@@ -476,7 +521,7 @@ function header(){
 }
 
 async function render(){
-  tabs(); header(); kpis(); oiBars(); spark(); accuracy();
+  tabs(); header(); kpis(); oiBars(); spark(); accuracy(); try{ estimateCard(); }catch(e){}
   try{ await loadCoin(coin); drawMap(); nearTable(); }catch(e){ $("callouts").innerHTML = `<div class="callout bad">Could not load positions: ${e.message}</div>`; }
 }
 
@@ -527,7 +572,7 @@ $("walletBtn").onclick = async () => {
 };
 
 document.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { filt = b.dataset.f; document.querySelectorAll("[data-f]").forEach(x => x.classList.toggle("on", x === b)); nearTable(); });
-let rz; window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { drawMap(); spark(); }, 150); });
+let rz; window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { drawMap(); spark(); try{ estimateCard(); }catch(e){} }, 150); });
 
 async function boot(){
   coin = store.get("liqsense_coin") || "SOL";

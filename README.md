@@ -40,6 +40,7 @@ Every open position, its exact liquidation price, and a public scorecard of how 
 | **On-chain vs exchanges** | Jupiter's exact open interest next to perp exchange open interest (data provided by [CoinGecko API](https://www.coingecko.com/en/api)). |
 | **7-day history** | How much size sits within 5% of liquidation, every 5 minutes. |
 | **Does it work?** | The site grades itself: every liquidation a keeper actually executes on Solana is compared with the level we predicted. |
+| **Estimated vs exact** (new) | The standard exchange-style liquidation estimate, rebuilt from CoinGecko data, next to the exact map from Solana: where they agree, the biggest false signal and the biggest blind spot. Plus funding across exchanges. |
 
 ## Proof it works: predicted vs actual liquidations
 
@@ -50,6 +51,18 @@ Latest 7-day window (Dec 7): **400 closed positions checked, 53 were real keeper
 First day (Dec 4): **71 liquidations caught across SOL, ETH and BTC ($6.57M), median miss 0.38%, 82% within 1%, 96% within 2%.** The two biggest: a $1.8M long predicted at $65.94 and liquidated at $65.92, and a $1.69M long predicted at $62.69 and liquidated with SOL at $62.52. The live numbers and every transaction are on the site.
 
 ![How far off each prediction was: our level vs the market price when the keeper liquidated it](docs/accuracy.png)
+
+## New: Estimated vs exact (built Dec 14 to 15)
+
+Exchange liquidation maps can't see positions. They take open interest, assume a mix of leverage, assume people opened where volume traded, and draw where those guessed positions would be liquidated. We rebuild that standard estimate from CoinGecko data (`indexer/estimate.py`) and put it next to the exact map we read from Solana:
+
+- **Size being spread:** perp open interest across every exchange CoinGecko tracks (`/derivatives`).
+- **Where positions were opened:** 7 days of hourly prices and volume (`/coins/{id}/market_chart?days=7`), weighted by volume with a 48-hour half-life.
+- **Leverage mix:** 5x, 10x, 20x, 25x, 50x and 100x with 0.5% maintenance margin. The assumptions are printed on the site so anyone can disagree with them.
+
+Both maps are scaled to their own totals (each side as a share per 1% of price), so the comparison is about shape, not size. The card shows how much of each map the two models agree on, how much each puts within 5% of price, the **biggest false signal** (a cluster the estimate shows that isn't on-chain) and the **biggest blind spot** (a real cluster the estimate misses). It also shows open-interest-weighted funding across exchanges from the same CoinGecko data.
+
+Jupiter is its own venue, so this compares the standard method with the real shape of one public book, not two copies of the same book. It answers a practical question: if a trader only had the estimate, where would they be wrong?
 
 ## How it works
 
@@ -64,11 +77,13 @@ Sanity check, logged on every run: how many longs have an estimated level above 
 
 ## How CoinGecko API is used
 
-CoinGecko data is half of what the site says. Positions come from Solana; everything that puts them in market context comes from CoinGecko:
+CoinGecko data is half of what the site says, and the whole of the new Estimated vs exact model. Positions come from Solana; everything that puts them in market context comes from CoinGecko:
 
 - **`/simple/price`**: the price every liquidation level is measured against, and the 24h change. The site refreshes it every 30 seconds.
 - **`/derivatives`**: perp open interest on every major exchange, shown next to Jupiter's exact on-chain open interest ("On-chain vs exchanges").
 - **`/coins/{id}/market_chart/range`**: 5-minute price history, used by the accuracy tracker to find the market price at the exact moment each position was liquidated.
+- **`/coins/{id}/market_chart?days=7`** (new): hourly prices and volume, the entry distribution behind the exchange-style estimate in **Estimated vs exact**.
+- **`/derivatives`** is also used for **funding**: open-interest-weighted funding and how many venues pay longs or shorts.
 
 "Data provided by CoinGecko API", linked to coingecko.com as the [attribution guide](https://brand.coingecko.com/resources/attribution-guide) asks, is shown under the price, on the exchanges chart, in the accuracy card, in the closest-to-liquidation table and in the footer. The key lives only in GitHub secrets (see `.env.example`).
 
@@ -118,6 +133,7 @@ This repository was started on **Dec 1 2026, during the hackathon**, and everyth
 - the public site: liquidation map, closest-to-liquidation table, on-chain vs exchanges, 7-day history
 - live verification and wallet lookup in the browser, straight against Solana
 - the accuracy tracker that grades every prediction against real keeper liquidations
+- **Estimated vs exact** (Dec 14 to 15): the exchange-style estimate rebuilt from CoinGecko open interest, hourly volume and funding, compared with the exact on-chain map, with its own tests (`tests/test_estimate.py`)
 
 Before the hackathon LiqSense only published daily exchange-based liquidation maps on X and Telegram (estimates, no code shared with this project). This project is the new on-chain layer. Every number in this README and on the site comes from real mainnet data and links to its transaction.
 

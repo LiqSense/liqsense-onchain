@@ -24,6 +24,7 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import jupiter_perps as jp  # noqa: E402
 import accuracy as acc  # noqa: E402
+import estimate as est  # noqa: E402  (Estimated vs exact, new for Long Tail)
 
 RPC_URL = os.environ.get("RPC_URL") or "https://api.mainnet-beta.solana.com"
 RPC_V2 = os.environ.get("RPC_V2") == "1"
@@ -66,12 +67,27 @@ def price_series(coin, since):
     return d.get("prices") or []
 
 
-def exchange_oi():
-    """Perp open interest on exchanges per coin, from CoinGecko's derivatives tickers."""
+def derivatives():
+    """Every perp ticker CoinGecko tracks: open interest, funding, basis per exchange."""
     try:
-        rows = coingecko("/derivatives")
+        return coingecko("/derivatives")
     except Exception as e:  # noqa: BLE001 - optional context, never fatal
         log("derivatives unavailable:", e)
+        return []
+
+
+def hourly_chart(coin):
+    """7 days of hourly prices and volumes: where an exchange-style model assumes positions were opened."""
+    try:
+        return coingecko(f"/coins/{jp.COINGECKO_ID[coin]}/market_chart?vs_currency=usd&days=7")
+    except Exception as e:  # noqa: BLE001
+        log(f"{coin}: market chart unavailable:", e)
+        return None
+
+
+def exchange_oi(rows):
+    """Perp open interest on exchanges per coin, from CoinGecko's derivatives tickers."""
+    if not rows:
         return {}
     out = {}
     for c in COINS:
@@ -151,9 +167,10 @@ def collect(coin, prev):
 def main():
     t0 = time.time()
     px = prices()
-    cex = exchange_oi()
+    rows = derivatives()
+    cex = exchange_oi(rows)
     latest = {"updated": int(time.time()), "program": jp.PROGRAM, "coins": {},
-              "credits": "Prices and exchange open interest: Data by CoinGecko API. Positions: read from Solana."}
+              "credits": "Prices, exchange open interest, funding and hourly volume: Data by CoinGecko API. Positions: read from Solana."}
     hist = load_prev("history.json") or {"rows": []}
     accuracy = load_prev("accuracy.json") or {"events": []}
     seed = os.path.join(os.path.dirname(os.path.abspath(__file__)), "accuracy_seed.json")
@@ -185,6 +202,11 @@ def main():
                                          "full_scan_at": full_at, "accounts_total": total, "price": price,
                                          "custody": jp.CUSTODY[coin], "positions": to_rows(positions)})
         latest["coins"][coin] = {**px[coin], "slot": slot, "mode": mode, "summary": s, "exchanges": cex.get(coin)}
+        try:   # Estimated vs exact: the exchange-style guess (CoinGecko data) next to the map read from Solana
+            latest["coins"][coin]["estimate"] = est.build(hourly_chart(coin), positions, price,
+                                                          (cex.get(coin) or {}).get("total_usd"), rows, coin)
+        except Exception as e:  # noqa: BLE001 - a bonus view, never block the map
+            log(f"{coin}: estimate skipped:", e)
         point[coin] = [price, s["long_usd"], s["short_usd"], s["longs_liq_within_5pct"], s["shorts_liq_within_5pct"], s["open"]]
     hist["rows"] = [r for r in hist["rows"] if r["t"] > time.time() - HISTORY_DAYS * 86400] + [point]
     hist["fields"] = ["price", "long_usd", "short_usd", "longs_liq_within_5pct", "shorts_liq_within_5pct", "open"]
